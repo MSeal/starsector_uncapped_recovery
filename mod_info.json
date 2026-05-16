@@ -1,0 +1,11 @@
+{
+	"id": "uncapped_recovery",
+	"name": "Uncapped Recovery",
+	"author": "Matthew Seal",
+	"version": "0.1.0",
+	"description": "Removes the vanilla limit of 24 recoverable ships per list after a battle, so fleets built from many small hulls can actually be sustained. The cap is configurable in data/config/settings.json.",
+	"gameVersion": "0.98a-RC7",
+	"jars": ["jars/UncappedRecovery.jar"],
+	"modPlugin": "uncappedrecovery.UncappedRecoveryModPlugin",
+	"dependencies": []
+}

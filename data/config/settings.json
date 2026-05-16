@@ -1,0 +1,10 @@
+{
+	# Uncapped Recovery mod settings.
+	# Starsector merges this file over the base game's settings.json, so only
+	# the mod's own keys belong here.
+
+	# Maximum ships allowed in each post-battle recovery list (the normal list
+	# and the story-point list are capped independently). Vanilla hardcodes 24.
+	# The default below is effectively unlimited; lower it to taste.
+	"uncappedRecovery_maxRecoverablePerType": 999999,
+}

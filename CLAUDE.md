@@ -14,9 +14,25 @@ launcher at runtime; there is no `main()` we control.
 
 ## Status
 
-Early scaffolding. The repo currently contains only `README.md`, `LICENSE`, and
-`.gitignore`. The mod itself (`mod_info.json`, `data/`, optional Java sources)
-has not been created yet.
+Implemented and compiling; **not yet runtime-tested**. The mod is complete:
+`mod_info.json`, `data/config/settings.json`, four Java classes under
+`src/uncappedrecovery/`, and `build.ps1` which compiles them into
+`jars/UncappedRecovery.jar`. The jar builds cleanly. What remains is launching
+Starsector with the mod enabled and confirming the cap is actually lifted in a
+real post-battle recovery — and checking the pursuit-autoresolve case.
+
+### Repo layout
+
+- `mod_info.json` — manifest; `modPlugin` = `uncappedrecovery.UncappedRecoveryModPlugin`.
+- `data/config/settings.json` — the tunable `uncappedRecovery_maxRecoverablePerType`.
+- `src/uncappedrecovery/` — `UncappedFleetEncounterContext` (the cap override),
+  `UncappedFleetInteractionDialogPlugin`, `UncappedRecoveryCampaignPlugin`,
+  `UncappedRecoveryModPlugin`.
+- `build.ps1` — compiles `src/` and packages `jars/UncappedRecovery.jar`.
+  `jars/` and `build/` are gitignored.
+
+To test, the mod folder must be in `<Starsector install>\mods\` — copy it there
+or symlink it (ask before touching the install directory).
 
 ## Background: how Starsector mods work
 
@@ -50,45 +66,95 @@ bundled JRE of whatever install is being targeted.
 
 ## Implementation approach — where the cap actually lives
 
-**The cap is in the recovery dialog UI, not in `settings.json`.** This was
-clarified by the project owner and supersedes any "data-only" reading:
+**Confirmed by decompiling `starfarer.api.jar` (CFR).** The cap is *not* in
+`settings.json` and *not* in obfuscated UI code — it is a hardcoded local
+variable in a readable `api/impl` class:
 
-- The `settings.json` recovery keys (`baseShipRecoveryChance`,
-  `probNonOwnNonRecoverablePerAlreadyRecoverable`, etc., around lines 680–690)
-  only decide *which* ships become flagged recoverable. They do **not** impose
-  the limit this mod targets — internally, any number of ships can be assigned
-  to recovery.
-- The real limit is in the **post-combat recovery dialog**: its UI only lets the
-  player *select* a bounded number of ships (≈20–30) from the priority-ordered
-  **non–story-point** section. Story-point recovery is a separate section and
-  not the target here.
+- `com.fs.starfarer.api.impl.campaign.FleetEncounterContext.getRecoverableShips(...)`
+  declares `int maxRecoverablePerType = 24;`.
+- That `24` caps **two** lists independently, as ships are added in
+  priority order:
+  - the normal (non–story-point) recoverable list — `if (result.size() >= maxRecoverablePerType) continue;`
+  - the story-point recoverable list — `... || storyRecoverableShips.size() >= maxRecoverablePerType) continue;`
+- So the real vanilla limit is **24 per list** (the project owner recalled
+  "20–30" — it is 24). The `settings.json` recovery keys only influence *which*
+  ships roll as recoverable; they do not impose this count.
 
-Consequence: **a data-only `settings.json` override will not lift this cap.**
-The mod must reach the dialog's selection limit in code.
+The post-combat flow that hits it:
+`com.fs.starfarer.api.impl.campaign.FleetInteractionDialogPluginImpl` holds a
+`protected FleetEncounterContext context = new FleetEncounterContext();` and
+calls `context.getRecoverableShips(...)`. That dialog is selected by
+`CoreCampaignPluginImpl.pickInteractionDialogPlugin(...)`, which returns
+`new FleetInteractionDialogPluginImpl()` at `PickPriority.CORE_GENERAL` for
+`CampaignFleetAPI` targets.
 
-### What this means for implementation
+Decompiled reference sources are kept (gitignored) at
+`C:\Users\mseal\Downloads\ss_decompiled\src\` — `FleetEncounterContext.java`,
+`FleetInteractionDialogPluginImpl.java`, `CoreCampaignPluginImpl.java`.
 
-1. **Locate the limit.** The recovery dialog UI is part of Starsector's
-   compiled game code and is likely **obfuscated** (it is not in the readable
-   `com/fs/starfarer/api/impl/...` packages). Decompiling is required to find
-   the constant / method enforcing the ≈20–30 selectable-ship limit. Useful
-   readable starting points in `starfarer.api.jar`:
-   - `com/fs/starfarer/api/impl/campaign/FleetEncounterContext` — builds the
-     recoverable-ships list (decompilable; `impl` package).
-   - `com/fs/starfarer/api/campaign/listeners/ShipRecoveryListener` — a campaign
-     listener hook fired around ship recovery.
-   - `FleetInteractionDialogPluginImpl` — the post-battle interaction flow.
-2. **Expect a runtime hook, not a static override.** If the limit sits in
-   obfuscated UI code, it cannot be cleanly replaced by a data file or a
-   subclass. The likely shape is a `BaseModPlugin` that, at the right moment,
-   adjusts the limit via reflection or intercepts the dialog. Confirm the exact
-   technique against how established mods touch the recovery dialog before
-   committing to an approach.
-3. **This mod will need compiled Java.** Plan for a `jars/` entry and a
-   `modPlugin` class in `mod_info.json`.
+### Recommended implementation (clean modding API, no bytecode hacking)
 
-Do not re-introduce a `settings.json`-only plan — it was based on an incorrect
-reading of the mechanism.
+1. `UncappedFleetEncounterContext extends FleetEncounterContext` — override
+   `getRecoverableShips(...)` with a copy of the vanilla method body, raising
+   `maxRecoverablePerType`. The method's only non-public dependency, the
+   `private` field `salvageRandom`, is reachable via the public
+   `getSalvageRandom()` getter — no reflection needed.
+2. `UncappedFID extends FleetInteractionDialogPluginImpl` — in its constructor,
+   reassign the `protected context` field to `new UncappedFleetEncounterContext()`
+   (the parent's field initializer runs first; the constructor body overrides it).
+3. A `BaseCampaignPlugin` subclass whose `pickInteractionDialogPlugin(...)`
+   returns `UncappedFID` for `CampaignFleetAPI` targets at a priority above
+   `CORE_GENERAL` (e.g. `MOD_GENERAL`), so it wins over the core dialog.
+4. A `BaseModPlugin` that registers that campaign plugin in `onGameLoad(...)`
+   via `Global.getSector().registerPlugin(...)`. `BaseCampaignPlugin.isTransient()`
+   is `true`, so the plugin is not saved — re-registering each load is correct
+   and does not duplicate. An `unregisterPlugin(id)` guard before registering
+   covers dev-mode reloads.
+
+This mod **needs compiled Java** — plan for a `jars/` entry and a `modPlugin`
+class in `mod_info.json`.
+
+### CRITICAL UI constraint — the recovery dialog does not scroll
+
+Decompiled from `starfarer_obf.jar`:
+`com.fs.starfarer.ui.newui.FleetMemberRecoveryDialog` is the UI behind
+`InteractionDialogAPI.showFleetMemberRecoveryDialog(...)`. Its layout:
+
+- rows are **fixed at 2** (`int n2 = 2`);
+- columns **scale with the list**: `n3 = max(8, round(list.size() / 2))`;
+- cell size is `74px`, and the panel width `f7 = n3 * 74 + 24` also sizes the
+  **title bar and divider bars** — i.e. the whole dialog widens, it is not a
+  fixed viewport;
+- there is **no scroller / clip / viewport** anywhere in the class.
+
+So the dialog is a 2-row grid that grows horizontally without bound. Vanilla's
+cap of 24 → 12 columns → ~912px wide, which is why 24 was chosen: it is a
+**UI-fit number**, not just a balance knob. Rough fit on a 1080p-class window is
+~40 ships (~1500px); 100 ships would be ~3700px wide — title, grid and buttons
+run off-screen and become unusable.
+
+**Consequence:** feeding a large list to the vanilla recovery dialog breaks the
+UI. A truly "uncapped" list needs either a UI-safe finite cap or a custom
+scrolling picker — see open items.
+
+### Open items / caveats
+
+- **UI-safe cap vs. custom picker.** With the vanilla dialog the practical
+  ceiling is resolution-dependent (~40 on 1080p, fewer on smaller windows). True
+  uncapping requires a replacement picker UI — e.g. driving the recovery step
+  through the generic `InteractionDialogAPI.showFleetMemberPickerDialog(...)`
+  (which takes explicit rows/cols and may scroll — unverified), or a custom
+  panel. This is unresolved; do not ship the 999999 default until decided.
+- The override copies a ~165-line vanilla method, so it is **version-fragile** —
+  re-verify against `FleetEncounterContext` on every Starsector update.
+- The **autoresolve** path is covered: `BattleAutoresolverPluginImpl.resolve()`
+  never builds a recoverable-ships list, and the player-facing pursuit
+  autoresolve (`resolvePlayerPursuit`) reuses the dialog's own `context`. The
+  recoverable-ships list is only ever produced via `FleetInteractionDialogPluginImpl`,
+  so overriding its `context` covers all player-facing recovery.
+- Alternative worth considering: a load-time **bytecode transform** of just the
+  `24` constant — more robust across versions, but more advanced.
+- Do not re-introduce a `settings.json`-only plan; it cannot lift this cap.
 
 When unsure how a hook is meant to be used, look at how established mods do it.
 Good references: utility libraries like **LunaLib** (mod settings/config UI,
@@ -105,10 +171,9 @@ helpers and examples). The official guide is the Starsector wiki
   than hand-rolling one; declare it as a dependency in `mod_info.json`.
 - Don't commit build artifacts. `.gitignore` already excludes `*.class`,
   `*.jar`, `*.zip`, and logs. The game install itself is never committed.
-- Record the Starsector version this mod targets in `mod_info.json`
-  (`gameVersion`) and in the README; recovery internals can shift between
-  releases. The version string is shown on the Starsector launcher window and
-  the main-menu screen — confirm it with the user before setting `gameVersion`.
+- Target Starsector version: **0.98a-RC7** (confirmed by the project owner).
+  Use this for `gameVersion` in `mod_info.json`. Recovery internals can shift
+  between releases — re-verify the decompiled findings above when bumping it.
 
 ## Local environment notes
 
@@ -117,10 +182,15 @@ helpers and examples). The official guide is the Starsector wiki
 - **Never modify anything under the install directory without asking first.**
   Read game files freely for reference; the mod is developed in *this* repo and
   copied/symlinked into the install's `mods\` folder only to test.
-- Only the bundled **JRE** ships with the game (`Starsector\jre\bin`, Java 17) —
-  there is no `javac`/`javap`. Building this mod needs a separately installed
-  **JDK 17** to match that runtime. A Java decompiler (CFR, Vineflower, or
-  Fernflower) is needed to inspect the obfuscated recovery dialog.
+- The game ships only a JRE (`Starsector\jre\bin`, Java 17, no compiler).
+  Build tooling installed on this machine:
+  - **JDK 17** — Temurin 17.0.19 at
+    `C:\Program Files\Eclipse Adoptium\jdk-17.0.19.10-hotspot` (`JAVA_HOME` and
+    `PATH` set machine-wide; needs a fresh shell to be visible).
+  - **CFR decompiler** — `tools\cfr-0.152.jar` in this repo. Run e.g.
+    `java -jar tools\cfr-0.152.jar <class-or-jar> [--outputdir <dir>]`.
+    `tools\` is untracked (`.gitignore` excludes `*.jar`); re-download CFR on a
+    fresh clone.
 
 ## Things Claude cannot do here
 

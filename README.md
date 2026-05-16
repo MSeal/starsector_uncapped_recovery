@@ -12,13 +12,19 @@ are a viable strategy.
 
 ## Status
 
-🚧 **Early development.** The mod is being scaffolded; it is not yet playable.
+🛠️ **Built, pending playtest.** The mod is implemented and compiles into a jar.
+It has not yet been verified in a running game.
 
 ## Design
 
-The cap lives in the game's recovery dialog UI, not in a data file, so the mod
-needs a small compiled Java component that raises the dialog's selection limit
-at runtime. See [CLAUDE.md](CLAUDE.md) for the implementation plan.
+After a battle, Starsector's `FleetEncounterContext` builds the recoverable-ship
+list but stops at a hardcoded 24 per list (the normal list and the story-point
+list are capped separately). This mod swaps in a subclass that reads the cap
+from a setting instead, and registers a campaign plugin so the post-combat
+dialog uses it. The cap is configurable in
+[data/config/settings.json](data/config/settings.json) via
+`uncappedRecovery_maxRecoverablePerType` (default: effectively unlimited). See
+[CLAUDE.md](CLAUDE.md) for the full implementation detail.
 
 ## Installation (once released)
 
@@ -46,16 +52,28 @@ An IDE such as IntelliJ IDEA is recommended: create a project, add
 `starsector-core/starfarer.api.jar` as a library, and set the language level to
 match the JDK above.
 
-## Building / contributing
+## Building
+
+Run [build.ps1](build.ps1) — it compiles `src/` against the Starsector API and
+packages `jars/UncappedRecovery.jar`:
+
+```powershell
+.\build.ps1
+```
+
+Edit the `$jdk` and `$starsector` paths at the top of the script if your
+install locations differ.
+
+## Contributing
 
 See [CLAUDE.md](CLAUDE.md) for the mod folder structure and the implementation
-plan. New to Starsector modding? Start with the official
+detail. New to Starsector modding? Start with the official
 [Intro to Modding](https://starsector.fandom.com/wiki/Intro_to_Modding) guide.
 
 ## Compatibility
 
-Targets a specific Starsector version — see `gameVersion` in `mod_info.json`
-once it exists. Recovery internals can change between game releases.
+Targets **Starsector 0.98a-RC7**. Recovery internals can change between game
+releases, so other versions may need an update.
 
 ## License
 
