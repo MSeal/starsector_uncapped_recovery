@@ -19,5 +19,9 @@ public class UncappedRecoveryModPlugin extends BaseModPlugin {
         Global.getSector().registerPlugin(new UncappedRecoveryCampaignPlugin());
         Log.info("active - registered recovery dialog plugin (max recoverable per type: "
                 + UncappedFleetEncounterContext.getMaxRecoverablePerType() + ")");
+        if (DebugSelector.isEnabled()) {
+            Global.getSector().addTransientScript(new DebugSelector());
+            Log.info("debug selector enabled (uncappedRecovery_debugSelector) - opens shortly after load");
+        }
     }
 }
