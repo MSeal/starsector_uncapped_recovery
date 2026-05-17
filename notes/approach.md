@@ -69,8 +69,11 @@ No large method is copied; everything non-recovery delegates to `super`.
 
 ### Flow
 
-Instead of one picker, "Consider ship recovery" opens a **menu** rendered in the
-interaction dialog's own text panel + option list:
+"Consider ship recovery" opens the **first page's picker straight away** (page 1
+holds the highest-priority ships and is always worth seeing). Confirming or
+cancelling that picker — and every page picker after it — drops the player onto
+a navigation **menu** rendered in the interaction dialog's own text panel +
+option list:
 
 ```
 Ship recovery — page 2 of 4.   Selected so far: 17 ships (3 via story points).

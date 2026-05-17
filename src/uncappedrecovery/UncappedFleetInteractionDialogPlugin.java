@@ -117,7 +117,10 @@ public class UncappedFleetInteractionDialogPlugin extends FleetInteractionDialog
         }
         this.textPanel.addPara("A large number of ships can be recovered - selection is "
                 + "split across " + paging.getNumPages() + " pages.");
-        showMenu();
+        // Open the first page's picker straight away - it holds the highest-
+        // priority ships and is always worth a look. The navigation menu
+        // appears once that picker is confirmed or cancelled.
+        showPagePicker();
     }
 
     /** Rebuilds the navigation menu for the current page. */
