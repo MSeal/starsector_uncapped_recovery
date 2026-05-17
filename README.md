@@ -64,6 +64,13 @@ packages `jars/UncappedRecovery.jar`:
 Edit the `$jdk` and `$starsector` paths at the top of the script if your
 install locations differ.
 
+Run [test.ps1](test.ps1) to compile and execute the unit tests (the pagination
+and selection logic in `RecoveryPaging`, plus the reflection-guard behaviour):
+
+```powershell
+.\test.ps1
+```
+
 ## Contributing
 
 See [CLAUDE.md](CLAUDE.md) for the mod folder structure and the implementation

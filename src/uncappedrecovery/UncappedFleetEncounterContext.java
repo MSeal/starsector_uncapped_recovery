@@ -62,6 +62,17 @@ public class UncappedFleetEncounterContext extends FleetEncounterContext {
         return DEFAULT_MAX;
     }
 
+    /**
+     * The normal recoverable-ship list produced by the most recent
+     * {@link #getRecoverableShips} call. The base class stores this in a
+     * {@code protected} field but exposes no getter for it (only the
+     * story-point list has {@code getStoryRecoverableShips()}); the paged
+     * recovery UI needs both, so this surfaces it.
+     */
+    public List<FleetMemberAPI> getComputedRecoverableShips() {
+        return this.recoverableShips;
+    }
+
     @Override
     public List<FleetMemberAPI> getRecoverableShips(BattleAPI battle, CampaignFleetAPI winningFleet,
                                                     CampaignFleetAPI otherFleet) {

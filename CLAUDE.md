@@ -26,9 +26,13 @@ real post-battle recovery — and checking the pursuit-autoresolve case.
 - `mod_info.json` — manifest; `modPlugin` = `uncappedrecovery.UncappedRecoveryModPlugin`.
 - `data/config/settings.json` — the tunable `uncappedRecovery_maxRecoverablePerType`.
 - `src/uncappedrecovery/` — `UncappedFleetEncounterContext` (the cap override),
-  `UncappedFleetInteractionDialogPlugin`, `UncappedRecoveryCampaignPlugin`,
-  `UncappedRecoveryModPlugin`.
+  `UncappedFleetInteractionDialogPlugin` (paged-recovery dialog),
+  `RecoveryPaging` (pure, testable pagination/selection logic),
+  `RecoveryDialogReflector` (guarded reflection bridge for preselect),
+  `UncappedRecoveryCampaignPlugin`, `UncappedRecoveryModPlugin`.
+- `test/uncappedrecovery/ModTests.java` — standalone test runner (no framework).
 - `build.ps1` — compiles `src/` and packages `jars/UncappedRecovery.jar`.
+  `test.ps1` — compiles `src/` + `test/` and runs `ModTests`.
   `jars/` and `build/` are gitignored.
 
 To test, the mod folder must be in `<Starsector install>\mods\` — copy it there
@@ -140,11 +144,18 @@ scrolling picker — see open items.
 ### Open items / caveats
 
 - **UI-safe cap vs. custom picker.** With the vanilla dialog the practical
-  ceiling is resolution-dependent (~40 on 1080p, fewer on smaller windows). True
-  uncapping requires a replacement picker UI — e.g. driving the recovery step
-  through the generic `InteractionDialogAPI.showFleetMemberPickerDialog(...)`
-  (which takes explicit rows/cols and may scroll — unverified), or a custom
-  panel. This is unresolved; do not ship the 999999 default until decided.
+  ceiling is resolution-dependent (~40 on 1080p, fewer on smaller windows).
+  Investigation outcome: **there is no vanilla scrolling fleet-member picker.**
+  `FleetMemberRecoveryDialog` is the only fleet-member picker class; the generic
+  `showFleetMemberPickerDialog` does not route to a scrolling alternative. So a
+  true uncap needs a **custom UI**. The modern API can do a scrolling grid —
+  `CustomPanelAPI.createUIElement(w, h, true)` yields a scroller and
+  `TooltipMakerAPI.addShipList(cols, rows, iconSize, color, members, pad)`
+  renders a ship grid — but `addShipList` is a display widget; multi-select
+  (the core of a recovery picker) likely has to be hand-built with a
+  `CustomUIPanelPlugin` handling mouse input. That is a substantial build, and
+  it must be wired into the mid-dialog recovery step. Do not ship the 999999
+  default until the UI is solved.
 - The override copies a ~165-line vanilla method, so it is **version-fragile** —
   re-verify against `FleetEncounterContext` on every Starsector update.
 - The **autoresolve** path is covered: `BattleAutoresolverPluginImpl.resolve()`
