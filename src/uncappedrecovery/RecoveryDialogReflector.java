@@ -73,7 +73,7 @@ final class RecoveryDialogReflector {
                 }
             }
         } catch (Throwable t) {
-            // graceful degrade
+            Log.warn("error while scanning for the recovery dialog", t);
         }
         return null;
     }
@@ -91,16 +91,23 @@ final class RecoveryDialogReflector {
         try {
             Method clicked = findMethod(recoveryDialog.getClass(), "fleetMemberClicked", 3);
             if (clicked == null) {
+                Log.warn("recovery dialog has no fleetMemberClicked method - "
+                        + "prior selection not restored");
                 return;
             }
             clicked.setAccessible(true);
             List<Object> panels = findIconPanels(recoveryDialog);
             if (panels.isEmpty()) {
+                Log.warn("recovery dialog ship-list panels not found - "
+                        + "prior selection not restored");
                 return;
             }
+            int restored = 0;
+            int missed = 0;
             for (FleetMemberAPI ship : ships) {
                 Object icon = resolveIcon(panels, ship);
                 if (icon == null) {
+                    missed++;
                     continue;
                 }
                 try {
@@ -108,12 +115,16 @@ final class RecoveryDialogReflector {
                     // skips the over-max / story-point warning popups - correct
                     // for restoring an already-valid prior selection.
                     clicked.invoke(recoveryDialog, ship, icon, null);
+                    restored++;
                 } catch (Throwable t) {
-                    // skip this ship
+                    missed++;
+                    Log.warn("failed to re-select a ship while restoring a page", t);
                 }
             }
+            Log.info("restored " + restored + " of " + ships.size() + " prior selection(s)"
+                    + (missed > 0 ? " (" + missed + " could not be restored)" : ""));
         } catch (Throwable t) {
-            // graceful degrade
+            Log.warn("error restoring a page's prior selection", t);
         }
     }
 

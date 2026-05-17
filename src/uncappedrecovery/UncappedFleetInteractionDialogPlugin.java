@@ -55,8 +55,12 @@ public class UncappedFleetInteractionDialogPlugin extends FleetInteractionDialog
     @Override
     public void optionSelected(String text, Object optionData) {
         if (optionData == OptionId.RECOVERY_SELECT) {
+            boolean paged = needsPaging();
+            Log.info("ship recovery opened: " + size(normalList()) + " standard + "
+                    + size(storyList()) + " story-point recoverable; using "
+                    + (paged ? "paged flow" : "vanilla dialog (small enough)"));
             // Small recoveries fit the vanilla dialog - leave them untouched.
-            if (needsPaging()) {
+            if (paged) {
                 beginPagedRecovery();
             } else {
                 super.optionSelected(text, optionData);
@@ -99,8 +103,11 @@ public class UncappedFleetInteractionDialogPlugin extends FleetInteractionDialog
     private void beginPagedRecovery() {
         paging = new RecoveryPaging<FleetMemberAPI>(normalList(), storyList(), PAGE_SIZE);
         if (paging.totalCount() == 0) {
+            Log.warn("paged recovery began with no recoverable ships - aborting");
             return;
         }
+        Log.info("paged recovery: " + paging.totalCount() + " ships across "
+                + paging.getNumPages() + " pages of up to " + PAGE_SIZE);
         this.textPanel.addPara("A large number of ships can be recovered - selection is "
                 + "split across " + paging.getNumPages() + " pages. Story points are "
                 + "charged only when you finish.");
@@ -165,6 +172,7 @@ public class UncappedFleetInteractionDialogPlugin extends FleetInteractionDialog
                 finishRecovery();
                 break;
             case CANCEL:
+                Log.info("recovery cancelled by player - nothing recovered");
                 goToEncounterEndPath();
                 break;
         }
@@ -174,7 +182,10 @@ public class UncappedFleetInteractionDialogPlugin extends FleetInteractionDialog
     private void showPagePicker() {
         List<FleetMemberAPI> pageShips = new ArrayList<FleetMemberAPI>(paging.currentNormalPage());
         pageShips.addAll(paging.currentStoryPage());
-        String title = "Select ships to recover - page " + (paging.getCurrentPage() + 1)
+        final int pageNumber = paging.getCurrentPage() + 1;
+        Log.info("opened recovery page " + pageNumber + " of " + paging.getNumPages()
+                + " (" + pageShips.size() + " ships)");
+        String title = "Select ships to recover - page " + pageNumber
                 + " of " + paging.getNumPages();
         // All ships go in the picker's normal slot (empty story slot) so the
         // picker never spends story points itself - we do that at Finish.
@@ -184,6 +195,10 @@ public class UncappedFleetInteractionDialogPlugin extends FleetInteractionDialog
                     @Override
                     public void pickedFleetMembers(List<FleetMemberAPI> members) {
                         paging.applyCurrentPageSelection(members);
+                        Log.info("page " + pageNumber + " confirmed: "
+                                + (members == null ? 0 : members.size())
+                                + " picked here, " + paging.selectedCount()
+                                + " selected in total");
                         showMenu();
                     }
 
@@ -196,9 +211,8 @@ public class UncappedFleetInteractionDialogPlugin extends FleetInteractionDialog
         List<FleetMemberAPI> restore = paging.selectedOnCurrentPageList();
         if (!restore.isEmpty()) {
             Object recoveryDialog = RecoveryDialogReflector.findRecoveryDialog(this.dialog);
-            log("opened page " + (paging.getCurrentPage() + 1) + "; restoring "
-                    + restore.size() + " prior pick(s); recovery dialog "
-                    + (recoveryDialog != null ? "found" : "NOT FOUND"));
+            Log.info("restoring " + restore.size() + " prior pick(s) on page " + pageNumber
+                    + "; recovery dialog " + (recoveryDialog != null ? "found" : "NOT FOUND"));
             if (recoveryDialog != null) {
                 RecoveryDialogReflector.selectShips(recoveryDialog, restore);
             }
@@ -209,19 +223,24 @@ public class UncappedFleetInteractionDialogPlugin extends FleetInteractionDialog
     private void finishRecovery() {
         List<FleetMemberAPI> normalPicked = paging.getSelectedNormalList();
         List<FleetMemberAPI> storyPicked = paging.getSelectedStoryList();
+        int availablePoints = Global.getSector().getPlayerStats().getStoryPoints();
+        Log.info("finishing recovery: " + normalPicked.size() + " standard + "
+                + storyPicked.size() + " story-point ship(s) selected; "
+                + availablePoints + " story points available");
 
         // Enforce the story-point budget ourselves (the picker no longer does).
-        int availablePoints = Global.getSector().getPlayerStats().getStoryPoints();
         int skipped = 0;
         if (storyPicked.size() > availablePoints) {
             skipped = storyPicked.size() - availablePoints;
             storyPicked = new ArrayList<FleetMemberAPI>(
                     storyPicked.subList(0, Math.max(0, availablePoints)));
+            Log.info(skipped + " story-point recovery(ies) skipped - not enough story points");
         }
 
         List<FleetMemberAPI> picked = new ArrayList<FleetMemberAPI>(normalPicked);
         picked.addAll(storyPicked);
         if (picked.isEmpty()) {
+            Log.info("nothing selected - ending recovery without recovering anything");
             goToEncounterEndPath();
             return;
         }
@@ -234,6 +253,8 @@ public class UncappedFleetInteractionDialogPlugin extends FleetInteractionDialog
             this.textPanel.addPara(skipped + " story-point recoveries were skipped - "
                     + "not enough story points.");
         }
+        Log.info("recovered " + picked.size() + " ship(s)"
+                + (storyPicked.isEmpty() ? "" : " (" + storyPicked.size() + " via story points)"));
         ListenerUtil.reportShipsRecovered(picked, this.dialog);
         restoreOrigCaptains();
         Global.getSector().getPlayerFleet().getFleetData()
@@ -261,6 +282,8 @@ public class UncappedFleetInteractionDialogPlugin extends FleetInteractionDialog
                 : "Made exceptional efforts to recover " + count + " ships";
         Global.getSector().getPlayerStats().spendStoryPoints(
                 count, true, this.textPanel, true, totalBonusXP / count, reason);
+        Log.info("spent " + count + " story point(s) on recovery (" + (int) totalBonusXP
+                + " bonus XP granted)");
     }
 
     /**
@@ -281,15 +304,14 @@ public class UncappedFleetInteractionDialogPlugin extends FleetInteractionDialog
                 List<FleetMemberAPI> recoveredShips = (List<FleetMemberAPI>) value;
                 recoveredShips.clear();
                 recoveredShips.addAll(picked);
+            } else {
+                Log.warn("recoveredShips field missing or unexpected type - "
+                        + "recovered-ship loot may be incomplete");
             }
         } catch (Throwable t) {
-            // Non-fatal: see method doc.
+            Log.warn("could not populate recoveredShips field - "
+                    + "recovered-ship loot may be incomplete", t);
         }
-    }
-
-    private void log(String message) {
-        Global.getLogger(UncappedFleetInteractionDialogPlugin.class)
-                .info("[Uncapped Recovery] " + message);
     }
 
     private static int size(List<?> list) {
