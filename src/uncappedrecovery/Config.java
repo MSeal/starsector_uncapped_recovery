@@ -1,0 +1,63 @@
+package uncappedrecovery;
+
+import org.json.JSONObject;
+
+import com.fs.starfarer.api.Global;
+
+/**
+ * Loads the mod's configuration from {@code data/config/uncapped_recovery.json}.
+ *
+ * <p>The mod reads its <em>own</em> JSON file via the sanctioned
+ * {@code Global.getSettings().loadJSON} API (the file I/O happens game-side, so
+ * it is not blocked by the mod sandbox) rather than adding keys to the shared
+ * {@code settings.json} — mod-added keys there are not reliably visible to
+ * {@code getInt}/{@code getBoolean}.
+ *
+ * <p>{@link #load()} logs what it read (or that it failed), so a configuration
+ * problem is diagnosable straight from {@code starsector.log}.
+ */
+final class Config {
+
+    private static final String PATH = "data/config/uncapped_recovery.json";
+    private static final String MOD_ID = "uncapped_recovery";
+    private static final int DEFAULT_MAX = 999999;
+
+    private static boolean loaded = false;
+    private static int maxRecoverablePerType = DEFAULT_MAX;
+    private static boolean debugSelector = false;
+
+    private Config() {
+    }
+
+    /** (Re)reads the config file. Safe to call repeatedly; logs the outcome. */
+    static synchronized void load() {
+        loaded = true;
+        try {
+            JSONObject json = Global.getSettings().loadJSON(PATH, MOD_ID);
+            int max = json.optInt("maxRecoverablePerType", DEFAULT_MAX);
+            maxRecoverablePerType = max > 0 ? max : DEFAULT_MAX;
+            debugSelector = json.optBoolean("debugSelector", false);
+            Log.info("config loaded from " + PATH + ": maxRecoverablePerType="
+                    + maxRecoverablePerType + ", debugSelector=" + debugSelector);
+        } catch (Throwable t) {
+            maxRecoverablePerType = DEFAULT_MAX;
+            debugSelector = false;
+            Log.warn("could not load " + PATH + " - using defaults "
+                    + "(maxRecoverablePerType=" + DEFAULT_MAX + ", debugSelector=false)", t);
+        }
+    }
+
+    static int getMaxRecoverablePerType() {
+        if (!loaded) {
+            load();
+        }
+        return maxRecoverablePerType;
+    }
+
+    static boolean isDebugSelectorEnabled() {
+        if (!loaded) {
+            load();
+        }
+        return debugSelector;
+    }
+}

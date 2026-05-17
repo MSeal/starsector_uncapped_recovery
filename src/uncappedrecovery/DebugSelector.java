@@ -19,26 +19,18 @@ import com.fs.starfarer.api.fleet.FleetMemberAPI;
  * Debug harness for iterating on {@link RecoveryShipSelector} without having to
  * fight a 24+ ship battle each time.
  *
- * <p>Enabled by the {@code uncappedRecovery_debugSelector} setting. When on,
+ * <p>Enabled by the {@code debugSelector} key in
+ * {@code data/config/uncapped_recovery.json} (see {@link Config}). When on,
  * shortly after a save loads this opens the selector populated with the
  * player's current fleet — most ships as "standard recovery", the last few as
  * "story-point recovery" so both sections render, and one pre-checked to
- * exercise restore. Confirm/Cancel just log and close. Turn the setting off for
+ * exercise restore. Confirm/Cancel just log and close. Set the key false for
  * normal play.
  */
 final class DebugSelector implements EveryFrameScript {
 
     private boolean done = false;
     private float elapsed = 0f;
-
-    /** Whether the {@code uncappedRecovery_debugSelector} dev setting is on. */
-    static boolean isEnabled() {
-        try {
-            return Global.getSettings().getBoolean("uncappedRecovery_debugSelector");
-        } catch (Throwable t) {
-            return false;
-        }
-    }
 
     @Override
     public boolean isDone() {

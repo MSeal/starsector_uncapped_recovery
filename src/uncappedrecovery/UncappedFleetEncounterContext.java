@@ -43,23 +43,9 @@ import com.fs.starfarer.api.util.WeightedRandomPicker;
  */
 public class UncappedFleetEncounterContext extends FleetEncounterContext {
 
-    /** settings.json key holding the per-list recoverable-ship cap. */
-    public static final String SETTING_KEY = "uncappedRecovery_maxRecoverablePerType";
-
-    /** Fallback when the setting is missing or invalid. Effectively unlimited. */
-    public static final int DEFAULT_MAX = 999999;
-
-    /** Reads the configured cap, falling back to {@link #DEFAULT_MAX}. */
+    /** The configured per-list recoverable-ship cap (see {@link Config}). */
     public static int getMaxRecoverablePerType() {
-        try {
-            int value = Global.getSettings().getInt(SETTING_KEY);
-            if (value > 0) {
-                return value;
-            }
-        } catch (Throwable t) {
-            // Setting absent or unreadable - fall through to the default.
-        }
-        return DEFAULT_MAX;
+        return Config.getMaxRecoverablePerType();
     }
 
     /**

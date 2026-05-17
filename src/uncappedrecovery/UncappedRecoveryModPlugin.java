@@ -15,13 +15,14 @@ public class UncappedRecoveryModPlugin extends BaseModPlugin {
 
     @Override
     public void onGameLoad(boolean newGame) {
+        Config.load();
         Global.getSector().unregisterPlugin(UncappedRecoveryCampaignPlugin.PLUGIN_ID);
         Global.getSector().registerPlugin(new UncappedRecoveryCampaignPlugin());
         Log.info("active - registered recovery dialog plugin (max recoverable per type: "
-                + UncappedFleetEncounterContext.getMaxRecoverablePerType() + ")");
-        if (DebugSelector.isEnabled()) {
+                + Config.getMaxRecoverablePerType() + ")");
+        if (Config.isDebugSelectorEnabled()) {
             Global.getSector().addTransientScript(new DebugSelector());
-            Log.info("debug selector enabled (uncappedRecovery_debugSelector) - opens shortly after load");
+            Log.info("debug selector enabled - opens shortly after load");
         }
     }
 }
