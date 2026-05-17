@@ -70,6 +70,16 @@ public class UncappedFleetInteractionDialogPlugin extends FleetInteractionDialog
     }
 
     @Override
+    public void optionMousedOver(String optionText, Object optionData) {
+        // The vanilla implementation blindly casts option data to OptionId; our
+        // paged-recovery menu options carry RecoveryAction, so intercept those.
+        if (optionData instanceof RecoveryAction) {
+            return;
+        }
+        super.optionMousedOver(optionText, optionData);
+    }
+
+    @Override
     public void advance(float amount) {
         super.advance(amount);
         // Restore a reopened page's earlier picks once the picker has had a
