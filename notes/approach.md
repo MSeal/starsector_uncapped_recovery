@@ -135,8 +135,10 @@ live `FleetMemberRecoveryDialog` instance (object-graph scan from the
 un-obfuscated `fleetMemberClicked(member, icon, null)` for each ship that was
 previously selected on that page. The `null` third argument skips the
 fleet-size / story-point warning popups — correct for restoring an
-already-valid selection. It is deferred two frames (via `advance()`) so the
-picker has finished building.
+already-valid selection. It runs **synchronously**, right after
+`showFleetMemberRecoveryDialog` returns (the dialog is built in its
+constructor), and logs whether the dialog was found so a failure is
+diagnosable from `starsector.log` rather than silent.
 
 Caveats of this mechanism:
 - **Reflection into obfuscated internals.** Every step is wrapped; any failure
@@ -156,21 +158,42 @@ Caveats of this mechanism:
 - The dialog's `private recoveredShips` list (read later by loot generation) is
   populated before `winningPath()` via reflection; failure is non-fatal.
 
-### Story-point list pagination (resolved)
+### Story-point recovery — premature spend (Option A)
 
-The normal and story-point lists are sliced **independently**: page `k` shows
-`normal[k]` and `story[k]` slices, and `numPages = max(pages(normal),
-pages(story), 1)`. Each page is shown through the 4-arg
-`showFleetMemberRecoveryDialog`, which renders the two sections ("Standard
-recovery" / "Difficult recovery") and handles an empty section fine. A page late
-in the range may carry normal ships but no story ships, or vice versa.
+The vanilla `FleetMemberRecoveryDialog` spends story points on its **own**
+Recover button (`actionPerformed`, gated on a non-empty story list having been
+passed to it). Reused as a per-page picker, that means each page-confirm would
+spend story points — prematurely, and again on every revisit. It also fires the
+bonus-XP grant and the "exceptional efforts" campaign event early.
+
+**Fix (Option A):** every page's ships — normal and story-point alike — are
+handed to the picker in its *normal* slot, with an **empty story slot**. The
+picker therefore never spends story points; it is a pure selection tool. The
+normal/story lists are still sliced independently per page (`numPages =
+max(pages(normal), pages(story), 1)`), and a page's two slices are concatenated
+for the picker.
+
+The mod then owns story-point handling, at Finish only:
+- `RecoveryPaging` tracks which selected ships came from the story list
+  (`getSelectedStoryList()`, `selectedStoryCount()`).
+- The story-point **budget is enforced by the mod** (the picker no longer does):
+  if more story-point recoveries are selected than the player has story points,
+  the excess is trimmed in priority order and a message is shown.
+- Story points are spent once, via `MutableCharacterStatsAPI.spendStoryPoints`,
+  with bonus XP summed from `Misc.getBonusXPForRecovering` — mirroring what the
+  vanilla dialog would have done.
+
+Cost of Option A: inside the picker, story ships are not drawn in a separate
+"Difficult recovery" section — they look like normal entries. The navigation
+menu shows the story-point usage (`N via story points, M available`) instead.
 
 ### Implementation status
 
 Implemented across:
 - `RecoveryPaging` — pure, game-API-free pagination + selection bookkeeping.
-- `UncappedFleetInteractionDialogPlugin` — the menu, the `optionSelected`
-  intercept, and the deferred preselect restore.
+- `UncappedFleetInteractionDialogPlugin` — the menu, the `optionSelected` /
+  `optionMousedOver` intercepts, the synchronous preselect restore, and the
+  Finish-time story-point spend.
 - `RecoveryDialogReflector` — the guarded reflection bridge for preselect.
 - `UncappedFleetEncounterContext` — `getComputedRecoverableShips()` getter.
 

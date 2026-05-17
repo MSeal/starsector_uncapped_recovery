@@ -36,6 +36,7 @@ public class ModTests {
         testSelectionReplacedOnRevisit();
         testSelectionClearedOnRevisit();
         testOffPageShipsIgnored();
+        testTypedSelectionLists();
         testInvalidPageSize();
         testReflectorGuards();
 
@@ -186,6 +187,24 @@ public class ModTests {
         eq("only the on-page ship counted", 1, p.selectedCount());
         check("kept on-page ship", p.getSelectedList().contains(0));
         check("dropped off-page ship", !p.getSelectedList().contains(24));
+    }
+
+    private static void testTypedSelectionLists() {
+        section("normal vs story selection split");
+        // 30 normal (0..29), 10 story (1000..1009) -> 2 pages.
+        RecoveryPaging<Integer> p = paging(range(0, 30), range(1000, 10));
+        p.applyCurrentPageSelection(Arrays.asList(0, 1, 1000, 1001)); // page 0: 2 normal, 2 story
+        eq("page 0: story count", 2, p.selectedStoryCount());
+        eq("page 0: selected normal", Arrays.asList(0, 1), p.getSelectedNormalList());
+        eq("page 0: selected story", Arrays.asList(1000, 1001), p.getSelectedStoryList());
+        p.nextPage();
+        p.applyCurrentPageSelection(Arrays.asList(24, 25)); // page 1: 2 normal, no story
+        eq("after page 1: story count unchanged", 2, p.selectedStoryCount());
+        eq("after page 1: selected normal (priority order)",
+                Arrays.asList(0, 1, 24, 25), p.getSelectedNormalList());
+        eq("after page 1: selected story unchanged",
+                Arrays.asList(1000, 1001), p.getSelectedStoryList());
+        eq("after page 1: total selected", 6, p.selectedCount());
     }
 
     private static void testInvalidPageSize() {

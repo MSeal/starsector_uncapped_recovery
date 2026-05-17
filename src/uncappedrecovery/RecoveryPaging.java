@@ -95,6 +95,37 @@ final class RecoveryPaging<T> {
         return new ArrayList<T>(selected);
     }
 
+    /** Count of currently-selected ships drawn from the story-point list. */
+    int selectedStoryCount() {
+        int n = 0;
+        for (T t : story) {
+            if (selected.contains(t)) {
+                n++;
+            }
+        }
+        return n;
+    }
+
+    /** Selected normal-recovery ships, in the normal list's (priority) order. */
+    List<T> getSelectedNormalList() {
+        return selectedFrom(normal);
+    }
+
+    /** Selected story-point-recovery ships, in the story list's (priority) order. */
+    List<T> getSelectedStoryList() {
+        return selectedFrom(story);
+    }
+
+    private List<T> selectedFrom(List<T> source) {
+        List<T> out = new ArrayList<T>();
+        for (T t : source) {
+            if (selected.contains(t)) {
+                out.add(t);
+            }
+        }
+        return out;
+    }
+
     /** The current page's ships that are currently selected, in page order. */
     List<T> selectedOnCurrentPageList() {
         List<T> out = new ArrayList<T>();
