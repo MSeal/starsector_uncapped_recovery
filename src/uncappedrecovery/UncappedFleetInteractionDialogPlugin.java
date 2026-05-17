@@ -2,7 +2,6 @@ package uncappedrecovery;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 
 import com.fs.starfarer.api.Global;
@@ -180,17 +179,18 @@ public class UncappedFleetInteractionDialogPlugin extends FleetInteractionDialog
 
     /** Shows the vanilla recovery picker for just the current page's ships. */
     private void showPagePicker() {
-        List<FleetMemberAPI> pageShips = new ArrayList<FleetMemberAPI>(paging.currentNormalPage());
-        pageShips.addAll(paging.currentStoryPage());
+        List<FleetMemberAPI> pageNormal = paging.currentNormalPage();
+        List<FleetMemberAPI> pageStory = paging.currentStoryPage();
         final int pageNumber = paging.getCurrentPage() + 1;
         Log.info("opened recovery page " + pageNumber + " of " + paging.getNumPages()
-                + " (" + pageShips.size() + " ships)");
+                + " (" + pageNormal.size() + " standard + " + pageStory.size() + " story-point)");
         String title = "Select ships to recover - page " + pageNumber
                 + " of " + paging.getNumPages();
-        // All ships go in the picker's normal slot (empty story slot) so the
-        // picker never spends story points itself - we do that at Finish.
-        this.dialog.showFleetMemberRecoveryDialog(title, pageShips,
-                Collections.<FleetMemberAPI>emptyList(),
+        // Story ships go in the picker's story slot so it draws the separate
+        // "Difficult recovery" section. The picker would normally spend story
+        // points on its own Recover button; suppressStoryPointSpend() below
+        // disables that so the mod can spend them once, at Finish.
+        this.dialog.showFleetMemberRecoveryDialog(title, pageNormal, pageStory,
                 new FleetMemberPickerListener() {
                     @Override
                     public void pickedFleetMembers(List<FleetMemberAPI> members) {
@@ -207,15 +207,20 @@ public class UncappedFleetInteractionDialogPlugin extends FleetInteractionDialog
                         showMenu();
                     }
                 });
-        // Restore this page's earlier picks into the freshly-opened picker.
+        // Reach into the just-opened picker: disable its per-page story-point
+        // spend, and restore any prior picks for this page.
+        Object recoveryDialog = RecoveryDialogReflector.findRecoveryDialog(this.dialog);
+        if (recoveryDialog == null) {
+            Log.warn("recovery dialog NOT FOUND for page " + pageNumber
+                    + " - story-point spend not suppressed and prior picks not restored");
+            return;
+        }
+        Log.info("recovery dialog found for page " + pageNumber);
+        RecoveryDialogReflector.suppressStoryPointSpend(recoveryDialog);
         List<FleetMemberAPI> restore = paging.selectedOnCurrentPageList();
         if (!restore.isEmpty()) {
-            Object recoveryDialog = RecoveryDialogReflector.findRecoveryDialog(this.dialog);
-            Log.info("restoring " + restore.size() + " prior pick(s) on page " + pageNumber
-                    + "; recovery dialog " + (recoveryDialog != null ? "found" : "NOT FOUND"));
-            if (recoveryDialog != null) {
-                RecoveryDialogReflector.selectShips(recoveryDialog, restore);
-            }
+            Log.info("restoring " + restore.size() + " prior pick(s) on page " + pageNumber);
+            RecoveryDialogReflector.selectShips(recoveryDialog, restore);
         }
     }
 
@@ -282,6 +287,9 @@ public class UncappedFleetInteractionDialogPlugin extends FleetInteractionDialog
                 : "Made exceptional efforts to recover " + count + " ships";
         Global.getSector().getPlayerStats().spendStoryPoints(
                 count, true, this.textPanel, true, totalBonusXP / count, reason);
+        // The vanilla picker's Recover button plays this on spend; we bypass
+        // that picker behaviour, so play it here for feedback on the real spend.
+        Global.getSoundPlayer().playUISound("ui_char_spent_story_point_industry", 1f, 1f);
         Log.info("spent " + count + " story point(s) on recovery (" + (int) totalBonusXP
                 + " bonus XP granted)");
     }

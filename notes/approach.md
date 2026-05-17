@@ -158,34 +158,47 @@ Caveats of this mechanism:
 - The dialog's `private recoveredShips` list (read later by loot generation) is
   populated before `winningPath()` via reflection; failure is non-fatal.
 
-### Story-point recovery — premature spend (Option A)
+### Story-point recovery — premature spend (Option B1)
 
 The vanilla `FleetMemberRecoveryDialog` spends story points on its **own**
-Recover button (`actionPerformed`, gated on a non-empty story list having been
-passed to it). Reused as a per-page picker, that means each page-confirm would
-spend story points — prematurely, and again on every revisit. It also fires the
-bonus-XP grant and the "exceptional efforts" campaign event early.
+Recover button (`actionPerformed`, gated on a single `boolean` field set true
+when a non-empty story list was passed to it). Reused as a per-page picker, that
+means each page-confirm would spend story points — prematurely, and again on
+every revisit — and fire the bonus-XP grant and "exceptional efforts" event
+early.
 
-**Fix (Option A):** every page's ships — normal and story-point alike — are
-handed to the picker in its *normal* slot, with an **empty story slot**. The
-picker therefore never spends story points; it is a pure selection tool. The
-normal/story lists are still sliced independently per page (`numPages =
-max(pages(normal), pages(story), 1)`), and a page's two slices are concatenated
-for the picker.
+Option A (story ships handed to the picker's *normal* slot) avoided the spend
+but lost the separate "Difficult recovery" section and its story-point sound,
+which was not acceptable.
+
+**Fix (Option B1):** story ships are kept in the picker's story slot — so the
+"Difficult recovery" section and the story-point sound are intact — and the
+per-confirm spend is disabled by reflectively flipping that one `boolean` field
+to `false` right after the picker opens (`RecoveryDialogReflector.suppressStoryPointSpend`).
+The section is already laid out by then, so it stays visible. The class declares
+exactly one boolean field, so the flip is unambiguous.
 
 The mod then owns story-point handling, at Finish only:
 - `RecoveryPaging` tracks which selected ships came from the story list
   (`getSelectedStoryList()`, `selectedStoryCount()`).
-- The story-point **budget is enforced by the mod** (the picker no longer does):
-  if more story-point recoveries are selected than the player has story points,
-  the excess is trimmed in priority order and a message is shown.
-- Story points are spent once, via `MutableCharacterStatsAPI.spendStoryPoints`,
-  with bonus XP summed from `Misc.getBonusXPForRecovering` — mirroring what the
-  vanilla dialog would have done.
+- The story-point **budget is enforced by the mod** (the picker's own budget
+  check is part of what the flag gated): excess story-point recoveries are
+  trimmed in priority order at Finish, with a message.
+- Story points are spent once, via `MutableCharacterStatsAPI.spendStoryPoints`
+  (bonus XP summed from `Misc.getBonusXPForRecovering`), and the
+  `ui_char_spent_story_point_industry` sound is played for feedback.
 
-Cost of Option A: inside the picker, story ships are not drawn in a separate
-"Difficult recovery" section — they look like normal entries. The navigation
-menu shows the story-point usage (`N via story points, M available`) instead.
+Known cost of B1: the same boolean field also drives the picker's *live*
+story-point counter and its "All" button, so with it flipped the in-picker
+counter goes static and "All" selects across both sections rather than the
+focused one. The navigation menu shows the authoritative budget
+(`N via story points, M available`); the "All" change is benign (it never
+over-spends — the story-selection loop's own budget check is independent).
+
+Both the spend-suppression and the prior-pick restore depend on
+`findRecoveryDialog` locating the live dialog; if it cannot (logged as `NOT
+FOUND`), the picker reverts to spending per-page. That single reflection is the
+load-bearing dependency to verify in playtesting.
 
 ### Implementation status
 

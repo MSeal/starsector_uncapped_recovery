@@ -128,6 +128,41 @@ final class RecoveryDialogReflector {
         }
     }
 
+    /**
+     * Disables the recovery dialog's own per-confirm story-point spend.
+     *
+     * <p>The dialog spends story points on its Recover button, gated on a single
+     * {@code boolean} field (set true when a non-empty story list was passed).
+     * Flipping that field to {@code false} skips the spend; the "Difficult
+     * recovery" section stays visible because its layout already ran in the
+     * constructor. The mod then spends story points itself, once, at Finish.
+     *
+     * <p>{@code FleetMemberRecoveryDialog} declares exactly one boolean field,
+     * so this is unambiguous. Best-effort: a failure is logged, and the picker
+     * would simply spend per-page as in vanilla.
+     */
+    static void suppressStoryPointSpend(Object recoveryDialog) {
+        if (recoveryDialog == null) {
+            return;
+        }
+        try {
+            for (Class<?> c = recoveryDialog.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
+                for (Field f : c.getDeclaredFields()) {
+                    if (f.getType() == boolean.class && !Modifier.isStatic(f.getModifiers())) {
+                        f.setAccessible(true);
+                        f.setBoolean(recoveryDialog, false);
+                        Log.info("per-page story-point spend suppressed");
+                        return;
+                    }
+                }
+            }
+            Log.warn("recovery dialog: no boolean field found - per-page story-point "
+                    + "spend NOT suppressed (story points may be spent early)");
+        } catch (Throwable t) {
+            Log.warn("failed to suppress per-page story-point spend", t);
+        }
+    }
+
     // --- internals ----------------------------------------------------------
 
     /** Pushes the traversable children of {@code obj} onto the scan stack. */
