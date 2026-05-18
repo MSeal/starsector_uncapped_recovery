@@ -85,23 +85,51 @@ final class DebugSelector implements EveryFrameScript {
             if (!normal.isEmpty()) {
                 preselected.add(normal.get(0)); // exercise setChecked()
             }
+            // Mark a random ~third of the fleet as "owned" to exercise the
+            // highlighted-background rendering.
+            Set<FleetMemberAPI> owned = new HashSet<FleetMemberAPI>();
+            for (FleetMemberAPI ship : fleet) {
+                if (Math.random() < 0.33) {
+                    owned.add(ship);
+                }
+            }
             Log.info("debug selector: " + normal.size() + " standard + " + story.size()
-                    + " story-point test ships");
-            dialog.showCustomDialog(RecoveryShipSelector.WIDTH, RecoveryShipSelector.HEIGHT,
-                    new RecoveryShipSelector(normal, story, preselected,
-                            new RecoveryShipSelector.Listener() {
-                                @Override
-                                public void selectionConfirmed(List<FleetMemberAPI> selected) {
-                                    Log.info("debug selector: confirmed " + selected.size() + " ship(s)");
-                                    dialog.dismiss();
-                                }
+                    + " story-point test ships, " + owned.size() + " marked owned");
+            if (Config.isNativeIcons()) {
+                dialog.showCustomDialog(RecoveryShipSelectorNative.preferredWidth(),
+                        RecoveryShipSelectorNative.preferredHeight(),
+                        new RecoveryShipSelectorNative(normal, story, owned, preselected,
+                                new RecoveryShipSelectorNative.Listener() {
+                                    @Override
+                                    public void selectionConfirmed(List<FleetMemberAPI> selected) {
+                                        Log.info("debug selector: confirmed " + selected.size() + " ship(s)");
+                                        dialog.dismiss();
+                                    }
 
-                                @Override
-                                public void selectionCancelled() {
-                                    Log.info("debug selector: cancelled");
-                                    dialog.dismiss();
-                                }
-                            }));
+                                    @Override
+                                    public void selectionCancelled() {
+                                        Log.info("debug selector: cancelled");
+                                        dialog.dismiss();
+                                    }
+                                }));
+            } else {
+                dialog.showCustomDialog(RecoveryShipSelector.preferredWidth(),
+                        RecoveryShipSelector.preferredHeight(),
+                        new RecoveryShipSelector(normal, story, owned, preselected,
+                                new RecoveryShipSelector.Listener() {
+                                    @Override
+                                    public void selectionConfirmed(List<FleetMemberAPI> selected) {
+                                        Log.info("debug selector: confirmed " + selected.size() + " ship(s)");
+                                        dialog.dismiss();
+                                    }
+
+                                    @Override
+                                    public void selectionCancelled() {
+                                        Log.info("debug selector: cancelled");
+                                        dialog.dismiss();
+                                    }
+                                }));
+            }
         }
 
         @Override

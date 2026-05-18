@@ -175,6 +175,10 @@ helpers and examples). The official guide is the Starsector wiki
 
 ## Conventions
 
+- **Never `git commit` or `git push` without the user's explicit go-ahead in
+  the current turn.** Finish the work, summarize what changed, and ask. "Commit
+  this" earlier in the session does not authorize later commits — each one needs
+  its own confirmation.
 - The mod requires compiled Java (the cap is code-side — see above). Keep that
   Java minimal and surgical: touch only the recovery dialog's selection limit,
   nothing else, to limit compatibility risk across game versions and mods.
