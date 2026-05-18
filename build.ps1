@@ -1,7 +1,11 @@
 # Builds the Uncapped Recovery mod jar: compiles src/ against the Starsector
 # API and packages the result into jars/UncappedRecovery.jar.
 #
+# Pass -Package to also produce a forum-ready release zip under dist/.
+#
 # Adjust the two paths below if your JDK / Starsector install differ.
+param([switch]$Package)
+
 $ErrorActionPreference = "Stop"
 
 $jdk        = "C:\Program Files\Eclipse Adoptium\jdk-17.0.19.10-hotspot"
@@ -39,3 +43,38 @@ if ($LASTEXITCODE -ne 0) { throw "javac failed (exit $LASTEXITCODE)" }
 if ($LASTEXITCODE -ne 0) { throw "jar failed (exit $LASTEXITCODE)" }
 
 Write-Host "Built $outJar"
+
+# --- optional: forum-ready release zip ------------------------------------
+# Stages only the files a player needs into dist\uncapped_recovery\ and zips
+# them. Source, build output, dev tooling and repo docs are left out. The zip's
+# top-level folder is uncapped_recovery\ so it extracts straight into mods\.
+if ($Package) {
+	# Mod version from mod_info.json (object form: major/minor/patch).
+	$info = Get-Content (Join-Path $root "mod_info.json") -Raw | ConvertFrom-Json
+	$v = $info.version
+	$version = "$($v.major).$($v.minor).$($v.patch)"
+
+	$distDir  = Join-Path $root "dist"
+	$stageDir = Join-Path $distDir "uncapped_recovery"
+	$zipPath  = Join-Path $distDir "UncappedRecovery-$version.zip"
+
+	if (Test-Path $stageDir) { Remove-Item -Recurse -Force $stageDir }
+	if (Test-Path $zipPath)  { Remove-Item -Force $zipPath }
+	New-Item -ItemType Directory -Force $stageDir | Out-Null
+
+	# Always-present payload.
+	Copy-Item (Join-Path $root "mod_info.json") $stageDir
+	Copy-Item (Join-Path $root "LICENSE")       $stageDir
+	Copy-Item (Join-Path $root "data") (Join-Path $stageDir "data") -Recurse
+	New-Item -ItemType Directory -Force (Join-Path $stageDir "jars") | Out-Null
+	Copy-Item $outJar (Join-Path $stageDir "jars")
+
+	# Optional payload, included only once it exists (changelog, Version Checker).
+	foreach ($opt in @("changelog.txt", "uncapped_recovery.version")) {
+		$p = Join-Path $root $opt
+		if (Test-Path $p) { Copy-Item $p $stageDir }
+	}
+
+	Compress-Archive -Path $stageDir -DestinationPath $zipPath
+	Write-Host "Packaged $zipPath"
+}

@@ -26,6 +26,9 @@ replay_pid*
 # Build output (compiled classes; the packaged jar is covered by *.jar above)
 /build/
 
+# Release packaging staging dir (the zip itself is covered by *.zip above)
+/dist/
+
 # Local decompiler / tooling jars live here, untracked
 /tools/
 
