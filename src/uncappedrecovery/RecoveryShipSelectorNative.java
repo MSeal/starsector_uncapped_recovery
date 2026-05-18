@@ -118,7 +118,8 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
     private static final Color NORMAL_BASE = new Color(170, 200, 230);
     private static final Color ICON_COLOR = new Color(150, 170, 195);
     private static final Color FACTION_NEUTRAL = new Color(165, 165, 150);
-    private static final Color OWNED_BG = new Color(9, 28, 32);
+    // Player's own ships are tinted with textNeutralColor at low opacity.
+    private static final Color OWNED_BG = new Color(70, 200, 255);
     // Supply yellow / crew cyan, kept identical to the F1 tooltip's value
     // colours: buttonShortcut (255,210,0) and progressBarCrewColor (0,225,160).
     private static final Color RECOVER_YELLOW = new Color(255, 210, 0);
@@ -750,10 +751,9 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
             float right = left + pos.getWidth();
             float top = bottom + pos.getHeight();
             if (owned) {
-                // Drawn opaque so the cell reads as exactly OWNED_BG (the
-                // sampled vanilla own-ship highlight), not a tint of the
-                // dialog background showing through.
-                fillRect(left, bottom, right, top, OWNED_BG, alpha);
+                // A low-opacity textNeutralColor tint over the dialog
+                // background (~13% reads as roughly (9,28,32) over near-black).
+                fillRect(left, bottom, right, top, OWNED_BG, 0.13f * alpha);
             } else if (hovered) {
                 fillRect(left, bottom, right, top, Color.WHITE, 0.07f * alpha);
             }
