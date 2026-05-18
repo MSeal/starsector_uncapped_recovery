@@ -26,14 +26,14 @@ real post-battle recovery — and checking the pursuit-autoresolve case.
 - `mod_info.json` — manifest; `modPlugin` = `uncappedrecovery.UncappedRecoveryModPlugin`.
 - `data/config/settings.json` — the tunable `uncappedRecovery_maxRecoverablePerType`.
 - `src/uncappedrecovery/` — `UncappedFleetEncounterContext` (the cap override),
-  `UncappedFleetInteractionDialogPlugin` (paged-recovery dialog),
-  `RecoveryPaging` (pure, testable pagination/selection logic),
-  `RecoveryDialogReflector` (guarded reflection bridge for preselect),
-  `UncappedRecoveryCampaignPlugin`, `UncappedRecoveryModPlugin`.
-- `test/uncappedrecovery/ModTests.java` — standalone test runner (no framework).
+  `UncappedFleetInteractionDialogPlugin` (routes recovery to the custom selector),
+  `RecoveryShipSelectorNative` (the native-icon scrolling selector + F1/hover
+  ship tooltip), `RecoveryShipSelector` (hand-drawn fallback selector),
+  `DebugSelector` (on-load test harness, gated by the `debugSelector` config key),
+  `Config`, `Log`, `UncappedRecoveryCampaignPlugin`, `UncappedRecoveryModPlugin`.
 - `build.ps1` — compiles `src/` and packages `jars/UncappedRecovery.jar`.
-  `test.ps1` — compiles `src/` + `test/` and runs `ModTests`.
   `jars/` and `build/` are gitignored.
+- `notes/blockers.md` — API/sandbox restrictions that shaped the selector design.
 
 To test, the mod folder must be in `<Starsector install>\mods\` — copy it there
 or symlink it (ask before touching the install directory).

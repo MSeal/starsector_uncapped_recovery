@@ -96,8 +96,9 @@ final class DebugSelector implements EveryFrameScript {
             Log.info("debug selector: " + normal.size() + " standard + " + story.size()
                     + " story-point test ships, " + owned.size() + " marked owned");
             if (Config.isNativeIcons()) {
-                dialog.showCustomDialog(RecoveryShipSelectorNative.preferredWidth(),
-                        RecoveryShipSelectorNative.preferredHeight(),
+                dialog.showCustomDialog(
+                        RecoveryShipSelectorNative.preferredWidth(normal.size() + story.size()),
+                        RecoveryShipSelectorNative.preferredHeight(normal.size(), story.size()),
                         new RecoveryShipSelectorNative(normal, story, owned, preselected,
                                 new RecoveryShipSelectorNative.Listener() {
                                     @Override

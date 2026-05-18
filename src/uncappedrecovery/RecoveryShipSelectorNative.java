@@ -20,6 +20,7 @@ import com.fs.starfarer.api.combat.MutableStat;
 import com.fs.starfarer.api.combat.ShipHullSpecAPI;
 import com.fs.starfarer.api.combat.StatBonus;
 import com.fs.starfarer.api.fleet.FleetMemberAPI;
+import com.fs.starfarer.api.fleet.FleetMemberType;
 import com.fs.starfarer.api.graphics.SpriteAPI;
 import com.fs.starfarer.api.impl.campaign.DModManager;
 import com.fs.starfarer.api.input.InputEventAPI;
@@ -51,12 +52,38 @@ import com.fs.starfarer.api.util.Misc;
  */
 class RecoveryShipSelectorNative implements CustomDialogDelegate {
 
-    static float preferredWidth() {
-        return clamp(Global.getSettings().getScreenWidth() * 0.5f, 640f, 920f);
+    /**
+     * Dialog width for a recovery list of {@code shipCount} ships: only as wide
+     * as the grid needs for a few ships, never below a header-friendly minimum,
+     * and capped to half the screen for large lists.
+     */
+    static float preferredWidth(int shipCount) {
+        float screenCap = clamp(Global.getSettings().getScreenWidth() * 0.5f, 640f, 920f);
+        float gridNeeded = Math.max(1, shipCount) * TARGET_CELL_W + SCROLLBAR_W + MARGIN * 2f;
+        return clamp(Math.min(screenCap, gridNeeded), 560f, 920f);
     }
 
-    static float preferredHeight() {
-        return clamp(Global.getSettings().getScreenHeight() * 0.78f, 480f, 880f);
+    /**
+     * Dialog height sized to the grid: tall enough to show every row without a
+     * scrollbar for small lists, capped to most of the screen for large ones.
+     */
+    static float preferredHeight(int normalCount, int storyCount) {
+        float contentWidth = preferredWidth(normalCount + storyCount) - MARGIN * 2f - SCROLLBAR_W;
+        int cols = Math.max(1, (int) (contentWidth / TARGET_CELL_W));
+        float gridH = 0f;
+        if (normalCount > 0) {
+            gridH += SECTION_HEADING_H + ceilDiv(normalCount, cols) * (CELL_H + ROW_GAP);
+        }
+        if (storyCount > 0) {
+            gridH += SECTION_HEADING_H + ceilDiv(storyCount, cols) * (CELL_H + ROW_GAP);
+        }
+        float chrome = MARGIN * 2f + HEADER_H + FOOTER_H + 18f;
+        return clamp(chrome + gridH + 8f, 320f,
+                Global.getSettings().getScreenHeight() * 0.85f);
+    }
+
+    private static int ceilDiv(int a, int b) {
+        return (a <= 0 || b <= 0) ? 0 : (a + b - 1) / b;
     }
 
     private static float clamp(float value, float min, float max) {
@@ -80,6 +107,8 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
     private static final float TARGET_CELL_W = ICON_SIZE + 8f;      // 80
     private static final float ROW_GAP = 4f;
     private static final float SCROLLBAR_W = 24f;
+    // Approximate height of a section heading row, for dialog sizing.
+    private static final float SECTION_HEADING_H = 24f;
     // header bar geometry, as distances down from the header's top
     private static final float BAR_TOP = 30f;
     private static final float BAR_BOTTOM = 48f;
@@ -89,7 +118,7 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
     private static final Color NORMAL_BASE = new Color(170, 200, 230);
     private static final Color ICON_COLOR = new Color(150, 170, 195);
     private static final Color FACTION_NEUTRAL = new Color(165, 165, 150);
-    private static final Color OWNED_BG = new Color(95, 130, 120);
+    private static final Color OWNED_BG = new Color(9, 28, 32);
     // Supply yellow / crew cyan, kept identical to the F1 tooltip's value
     // colours: buttonShortcut (255,210,0) and progressBarCrewColor (0,225,160).
     private static final Color RECOVER_YELLOW = new Color(255, 210, 0);
@@ -147,8 +176,8 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
         selected.retainAll(allShips());
         readAvailableResources();
 
-        float width = preferredWidth();
-        float height = preferredHeight();
+        float width = preferredWidth(normalShips.size() + storyShips.size());
+        float height = preferredHeight(normalShips.size(), storyShips.size());
         float elementWidth = width - MARGIN * 2f;
 
         CustomPanelAPI header = panel.createCustomPanel(elementWidth, HEADER_H, new HeaderPlugin());
@@ -215,6 +244,27 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
             return mfr != null ? mfr : "";
         } catch (Throwable t) {
             return "";
+        }
+    }
+
+    /**
+     * The fleet member to draw in a cell's icon. The player's own ships (those
+     * in {@link #ownedShips}) keep their captain when the {@code showOwnCaptains}
+     * config key is on; enemy ships — and own ships when the key is off — are
+     * drawn as a captain-less copy built from the hull variant, so no officer
+     * shows on the tile while d-mod indicators still render. The real ship is
+     * untouched (the copy is display-only — selection, cost and the tooltip all
+     * use the real member).
+     */
+    private FleetMemberAPI iconMember(FleetMemberAPI ship) {
+        if (ownedShips.contains(ship) && Config.isShowOwnCaptains()) {
+            return ship;
+        }
+        try {
+            return Global.getFactory().createFleetMember(
+                    FleetMemberType.SHIP, ship.getVariant());
+        } catch (Throwable t) {
+            return ship;
         }
     }
 
@@ -326,7 +376,7 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
         // Native ship icon — vanilla rendering + d-mod pips. Purely visual.
         TooltipMakerAPI iconHolder = cell.createUIElement(ICON_SIZE, ICON_SIZE, false);
         iconHolder.addShipList(1, 1, ICON_SIZE, ICON_COLOR,
-                Collections.singletonList(cellPlugin.ship), 0f);
+                Collections.singletonList(iconMember(cellPlugin.ship)), 0f);
         // addShipList indents the list with the standard ~5px x-align offset,
         // which reads as a left pad on the icon; zero it so the icon sits flush.
         try {
@@ -700,7 +750,10 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
             float right = left + pos.getWidth();
             float top = bottom + pos.getHeight();
             if (owned) {
-                fillRect(left, bottom, right, top, OWNED_BG, 0.4f * alpha);
+                // Drawn opaque so the cell reads as exactly OWNED_BG (the
+                // sampled vanilla own-ship highlight), not a tint of the
+                // dialog background showing through.
+                fillRect(left, bottom, right, top, OWNED_BG, alpha);
             } else if (hovered) {
                 fillRect(left, bottom, right, top, Color.WHITE, 0.07f * alpha);
             }
@@ -963,7 +1016,7 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
             Stat hullSizeStat = new Stat("Hull size", prettyHullSize(hull),
                     valueColorFor("Hull size"), null, null);
 
-            addHeading(tt, "Logistical Data", 10f);
+            addHeading(tt, "Logistical Data", 6f);
             twoColStatGrid(tt,
                     new Stat[] {
                             sbRow("CR per deployment", st.getCRPerDeploymentPercent(),
@@ -995,7 +1048,7 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
                             msRow("Sensor strength", st.getSensorStrength(), false, false, ""),
                     });
 
-            addHeading(tt, "Combat Performance", 10f);
+            addHeading(tt, "Combat Performance", 6f);
             // The three defence rows are shield stats for a shielded hull, cloak
             // stats for a phase hull, or blank — surrounding fields keep their
             // positions either way.
@@ -1224,8 +1277,8 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
             if (name.isEmpty()) {
                 return;
             }
-            addHeading(tt, "Systems", 10f);
-            tt.addPara(name, Misc.getHighlightColor(), 3f);
+            addHeading(tt, "Systems", 6f);
+            tt.addPara(name, Misc.getHighlightColor(), 6f);
             String desc = systemDescription(hull);
             if (!desc.isEmpty()) {
                 tt.addPara(desc, BODY_TEXT, 2f);
@@ -1572,7 +1625,7 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
                 if (counts.isEmpty()) {
                     return;
                 }
-                addHeading(tt, "Mounts", 10f);
+                addHeading(tt, "Mounts", 6f);
                 addCountedList(tt, counts);
             } catch (Throwable t) {
                 // weapon mounts are best-effort
@@ -1600,7 +1653,7 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
             if (weapons.isEmpty()) {
                 return;
             }
-            addHeading(tt, "Armaments", 10f);
+            addHeading(tt, "Armaments", 6f);
             addCountedList(tt, weapons);
         }
 
@@ -1619,7 +1672,7 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
                 }
                 sb.append(token).append(" ").append(e.getKey());
             }
-            tt.addPara(sb.toString(), 3f, BODY_TEXT, Misc.getHighlightColor(),
+            tt.addPara(sb.toString(), 6f, BODY_TEXT, Misc.getHighlightColor(),
                     tokens.toArray(new String[tokens.size()]));
         }
 
@@ -1711,11 +1764,11 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
             if (sb.length() == 0) {
                 return;
             }
-            addHeading(tt, "Hull mods", 10f);
+            addHeading(tt, "Hull mods", 6f);
             if (tokens.isEmpty()) {
-                tt.addPara(sb.toString(), BODY_TEXT, 3f);
+                tt.addPara(sb.toString(), BODY_TEXT, 6f);
             } else {
-                tt.addPara(sb.toString(), 3f, colors.toArray(new Color[colors.size()]),
+                tt.addPara(sb.toString(), 6f, colors.toArray(new Color[colors.size()]),
                         tokens.toArray(new String[tokens.size()]));
             }
         }

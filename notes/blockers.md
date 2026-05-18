@@ -3,8 +3,8 @@
 Why the custom recovery selector (`RecoveryShipSelectorNative`) and its F1 ship
 tooltip are built the way they are. Each entry is an API or environment
 restriction that ruled out the obvious approach and forced the workaround that
-is now in the code. Companion to [approach.md](approach.md), which covers the
-recovery-cap override itself.
+is now in the code. See [CLAUDE.md](../CLAUDE.md) for the recovery-cap override
+this builds on.
 
 ## Mod sandbox — no reflection, no file I/O
 

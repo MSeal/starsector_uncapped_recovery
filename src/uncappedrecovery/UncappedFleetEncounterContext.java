@@ -59,6 +59,34 @@ public class UncappedFleetEncounterContext extends FleetEncounterContext {
         return this.recoverableShips;
     }
 
+    /**
+     * Ensures recovered ships still contribute to the salvage pool.
+     *
+     * <p>Vanilla's recovery dialog keeps a {@code private recoveredShips} list,
+     * fills it on confirm, and passes it to {@code generateLoot} so each
+     * recovered hull adds its fleet-point value to the salvage that becomes
+     * credits and commodities. The mod's custom selector recovers ships through
+     * the public {@code recoverShips(...)} and cannot reach that private list,
+     * so {@code generateLoot} would otherwise be called with an empty list and
+     * under-value the salvage.
+     *
+     * <p>{@code recoverShips(...)} does populate the {@code protected}
+     * {@code origSourceForRecoveredShips} map (keyed by recovered ship), so when
+     * loot is generated with no list supplied, the recovered ships are taken
+     * from there instead. Weapon/hull-mod/fighter loot from destroyed ships is
+     * generated from the casualty lists and is unaffected either way.
+     */
+    @Override
+    public void generateLoot(List<FleetMemberAPI> recoveredShips, boolean withCredits) {
+        if ((recoveredShips == null || recoveredShips.isEmpty())
+                && this.origSourceForRecoveredShips != null
+                && !this.origSourceForRecoveredShips.isEmpty()) {
+            recoveredShips = new ArrayList<FleetMemberAPI>(
+                    this.origSourceForRecoveredShips.keySet());
+        }
+        super.generateLoot(recoveredShips, withCredits);
+    }
+
     @Override
     public List<FleetMemberAPI> getRecoverableShips(BattleAPI battle, CampaignFleetAPI winningFleet,
                                                     CampaignFleetAPI otherFleet) {

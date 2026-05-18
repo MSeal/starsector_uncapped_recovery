@@ -27,6 +27,7 @@ final class Config {
     private static boolean debugSelector = false;
     private static boolean nativeIcons = true;
     private static boolean cellDesignType = true;
+    private static boolean showOwnCaptains = true;
 
     private Config() {
     }
@@ -41,18 +42,21 @@ final class Config {
             debugSelector = json.optBoolean("debugSelector", false);
             nativeIcons = json.optBoolean("nativeIcons", true);
             cellDesignType = json.optBoolean("cellDesignType", true);
+            showOwnCaptains = json.optBoolean("showOwnCaptains", true);
             Log.info("config loaded from " + PATH + ": maxRecoverablePerType="
                     + maxRecoverablePerType + ", debugSelector=" + debugSelector
                     + ", nativeIcons=" + nativeIcons
-                    + ", cellDesignType=" + cellDesignType);
+                    + ", cellDesignType=" + cellDesignType
+                    + ", showOwnCaptains=" + showOwnCaptains);
         } catch (Throwable t) {
             maxRecoverablePerType = DEFAULT_MAX;
             debugSelector = false;
             nativeIcons = true;
             cellDesignType = true;
+            showOwnCaptains = true;
             Log.warn("could not load " + PATH + " - using defaults "
                     + "(maxRecoverablePerType=" + DEFAULT_MAX + ", debugSelector=false"
-                    + ", nativeIcons=true, cellDesignType=true)", t);
+                    + ", nativeIcons=true, cellDesignType=true, showOwnCaptains=true)", t);
         }
     }
 
@@ -91,5 +95,17 @@ final class Config {
             load();
         }
         return cellDesignType;
+    }
+
+    /**
+     * When true a recovery cell for one of the player's own ships shows that
+     * ship's captain on the icon; when false no captain is shown. Enemy ships
+     * never show a captain regardless of this setting.
+     */
+    static boolean isShowOwnCaptains() {
+        if (!loaded) {
+            load();
+        }
+        return showOwnCaptains;
     }
 }
