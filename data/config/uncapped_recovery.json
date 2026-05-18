@@ -1,7 +1,6 @@
 {
 	"maxRecoverablePerType": 999999,
 	"debugSelector": false,
-	"nativeIcons": true,
 	"cellDesignType": true,
 	"showOwnCaptains": true
 }

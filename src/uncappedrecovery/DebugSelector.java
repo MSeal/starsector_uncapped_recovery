@@ -16,8 +16,8 @@ import com.fs.starfarer.api.combat.EngagementResultAPI;
 import com.fs.starfarer.api.fleet.FleetMemberAPI;
 
 /**
- * Debug harness for iterating on {@link RecoveryShipSelector} without having to
- * fight a 24+ ship battle each time.
+ * Debug harness for iterating on {@link RecoveryShipSelectorNative} without
+ * having to fight a 24+ ship battle each time.
  *
  * <p>Enabled by the {@code debugSelector} key in
  * {@code data/config/uncapped_recovery.json} (see {@link Config}). When on,
@@ -95,42 +95,23 @@ final class DebugSelector implements EveryFrameScript {
             }
             Log.info("debug selector: " + normal.size() + " standard + " + story.size()
                     + " story-point test ships, " + owned.size() + " marked owned");
-            if (Config.isNativeIcons()) {
-                dialog.showCustomDialog(
-                        RecoveryShipSelectorNative.preferredWidth(normal.size() + story.size()),
-                        RecoveryShipSelectorNative.preferredHeight(normal.size(), story.size()),
-                        new RecoveryShipSelectorNative(normal, story, owned, preselected,
-                                new RecoveryShipSelectorNative.Listener() {
-                                    @Override
-                                    public void selectionConfirmed(List<FleetMemberAPI> selected) {
-                                        Log.info("debug selector: confirmed " + selected.size() + " ship(s)");
-                                        dialog.dismiss();
-                                    }
+            dialog.showCustomDialog(
+                    RecoveryShipSelectorNative.preferredWidth(normal.size() + story.size()),
+                    RecoveryShipSelectorNative.preferredHeight(normal.size(), story.size()),
+                    new RecoveryShipSelectorNative(normal, story, owned, preselected,
+                            new RecoveryShipSelectorNative.Listener() {
+                                @Override
+                                public void selectionConfirmed(List<FleetMemberAPI> selected) {
+                                    Log.info("debug selector: confirmed " + selected.size() + " ship(s)");
+                                    dialog.dismiss();
+                                }
 
-                                    @Override
-                                    public void selectionCancelled() {
-                                        Log.info("debug selector: cancelled");
-                                        dialog.dismiss();
-                                    }
-                                }));
-            } else {
-                dialog.showCustomDialog(RecoveryShipSelector.preferredWidth(),
-                        RecoveryShipSelector.preferredHeight(),
-                        new RecoveryShipSelector(normal, story, owned, preselected,
-                                new RecoveryShipSelector.Listener() {
-                                    @Override
-                                    public void selectionConfirmed(List<FleetMemberAPI> selected) {
-                                        Log.info("debug selector: confirmed " + selected.size() + " ship(s)");
-                                        dialog.dismiss();
-                                    }
-
-                                    @Override
-                                    public void selectionCancelled() {
-                                        Log.info("debug selector: cancelled");
-                                        dialog.dismiss();
-                                    }
-                                }));
-            }
+                                @Override
+                                public void selectionCancelled() {
+                                    Log.info("debug selector: cancelled");
+                                    dialog.dismiss();
+                                }
+                            }));
         }
 
         @Override

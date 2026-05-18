@@ -21,9 +21,8 @@ import com.fs.starfarer.api.util.Misc;
  * 2-row grid that widens with the ship count and does not scroll, so a large
  * recoverable list overflows the screen. This subclass intercepts the single
  * "Consider ship recovery" option and, in every case, opens
- * {@link RecoveryShipSelectorNative} (or the hand-drawn {@link RecoveryShipSelector}
- * fallback when the {@code nativeIcons} config key is false) — a scrolling grid
- * that handles any number of ships.
+ * {@link RecoveryShipSelectorNative} — a scrolling grid that handles any number
+ * of ships.
  *
  * <p>It also swaps in {@link UncappedFleetEncounterContext} so the underlying
  * recoverable-ship lists are not capped at the vanilla 24.
@@ -73,41 +72,22 @@ public class UncappedFleetInteractionDialogPlugin extends FleetInteractionDialog
         // The player's own ships in the list are highlighted in the selector.
         final Set<FleetMemberAPI> owned = recoverableOwnShips(normal, story);
         Log.info(owned.size() + " of the recoverable ships are the player's own");
-        if (Config.isNativeIcons()) {
-            this.dialog.showCustomDialog(
-                    RecoveryShipSelectorNative.preferredWidth(size(normal) + size(story)),
-                    RecoveryShipSelectorNative.preferredHeight(size(normal), size(story)),
-                    new RecoveryShipSelectorNative(normal, story, owned,
-                            Collections.<FleetMemberAPI>emptySet(),
-                            new RecoveryShipSelectorNative.Listener() {
-                                @Override
-                                public void selectionConfirmed(List<FleetMemberAPI> selected) {
-                                    commitRecovery(selected);
-                                }
+        this.dialog.showCustomDialog(
+                RecoveryShipSelectorNative.preferredWidth(size(normal) + size(story)),
+                RecoveryShipSelectorNative.preferredHeight(size(normal), size(story)),
+                new RecoveryShipSelectorNative(normal, story, owned,
+                        Collections.<FleetMemberAPI>emptySet(),
+                        new RecoveryShipSelectorNative.Listener() {
+                            @Override
+                            public void selectionConfirmed(List<FleetMemberAPI> selected) {
+                                commitRecovery(selected);
+                            }
 
-                                @Override
-                                public void selectionCancelled() {
-                                    cancelRecovery();
-                                }
-                            }));
-        } else {
-            this.dialog.showCustomDialog(
-                    RecoveryShipSelector.preferredWidth(),
-                    RecoveryShipSelector.preferredHeight(),
-                    new RecoveryShipSelector(normal, story, owned,
-                            Collections.<FleetMemberAPI>emptySet(),
-                            new RecoveryShipSelector.Listener() {
-                                @Override
-                                public void selectionConfirmed(List<FleetMemberAPI> selected) {
-                                    commitRecovery(selected);
-                                }
-
-                                @Override
-                                public void selectionCancelled() {
-                                    cancelRecovery();
-                                }
-                            }));
-        }
+                            @Override
+                            public void selectionCancelled() {
+                                cancelRecovery();
+                            }
+                        }));
     }
 
     private void cancelRecovery() {

@@ -25,7 +25,6 @@ final class Config {
     private static boolean loaded = false;
     private static int maxRecoverablePerType = DEFAULT_MAX;
     private static boolean debugSelector = false;
-    private static boolean nativeIcons = true;
     private static boolean cellDesignType = true;
     private static boolean showOwnCaptains = true;
 
@@ -40,23 +39,20 @@ final class Config {
             int max = json.optInt("maxRecoverablePerType", DEFAULT_MAX);
             maxRecoverablePerType = max > 0 ? max : DEFAULT_MAX;
             debugSelector = json.optBoolean("debugSelector", false);
-            nativeIcons = json.optBoolean("nativeIcons", true);
             cellDesignType = json.optBoolean("cellDesignType", true);
             showOwnCaptains = json.optBoolean("showOwnCaptains", true);
             Log.info("config loaded from " + PATH + ": maxRecoverablePerType="
                     + maxRecoverablePerType + ", debugSelector=" + debugSelector
-                    + ", nativeIcons=" + nativeIcons
                     + ", cellDesignType=" + cellDesignType
                     + ", showOwnCaptains=" + showOwnCaptains);
         } catch (Throwable t) {
             maxRecoverablePerType = DEFAULT_MAX;
             debugSelector = false;
-            nativeIcons = true;
             cellDesignType = true;
             showOwnCaptains = true;
             Log.warn("could not load " + PATH + " - using defaults "
                     + "(maxRecoverablePerType=" + DEFAULT_MAX + ", debugSelector=false"
-                    + ", nativeIcons=true, cellDesignType=true, showOwnCaptains=true)", t);
+                    + ", cellDesignType=true, showOwnCaptains=true)", t);
         }
     }
 
@@ -72,18 +68,6 @@ final class Config {
             load();
         }
         return debugSelector;
-    }
-
-    /**
-     * When true the selector renders ship icons with the game's native
-     * {@code addShipList} widget ({@code RecoveryShipSelectorNative}); when
-     * false it uses the hand-drawn fallback ({@code RecoveryShipSelector}).
-     */
-    static boolean isNativeIcons() {
-        if (!loaded) {
-            load();
-        }
-        return nativeIcons;
     }
 
     /**
