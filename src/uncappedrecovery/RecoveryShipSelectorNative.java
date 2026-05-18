@@ -35,16 +35,13 @@ import com.fs.starfarer.api.ui.TooltipMakerAPI;
 import com.fs.starfarer.api.util.Misc;
 
 /**
- * Native-icon variant of the recovery selector (Option A).
+ * The recovery ship selector.
  *
  * <p>A scrolling multi-column grid of recoverable ships with a Supplies/Crew
  * cost header. Each cell renders its ship with the game's own
  * {@code addShipList} widget, so icons get genuine vanilla rendering and native
  * d-mod indicators. A transparent click-catcher panel on top of each cell owns
  * all interaction (selection click, hover tooltip, F1/F2).
- *
- * <p>Selected by the {@code nativeIcons} config key (see {@link Config}); set
- * it false to fall back to {@link RecoveryShipSelector}.
  *
  * <p>Coordinate note: component layout ({@code inTL}) measures Y down from the
  * parent's top; raw GL in {@code renderBelow()} uses screen coordinates where
@@ -395,11 +392,12 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
         cellPlugin.refreshCostLabels();
 
         // Hull design-type caption along the bottom of the icon, in its origin
-        // colour. Small font, single line, clipped so it never spills downward.
+        // colour. Small font, single line. Sits low enough to slightly overlap
+        // the next cell's top edge, by design, for clearance from the icon.
         // Optional — hidden when the cellDesignType config key is false.
         if (Config.isCellDesignType()) {
             String mfr = manufacturerOf(cellPlugin.ship);
-            addCellLabel(cell, 1f, CELL_H - 14f, cellWidth - 2f, originColorFor(mfr), mfr, true);
+            addCellLabel(cell, 1f, CELL_H - 9f, cellWidth - 2f, originColorFor(mfr), mfr, true);
         }
 
         // Transparent click-catcher on top: owns clicks and the hover tooltip.
@@ -427,10 +425,10 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
             } catch (Throwable t) {
                 holder.setParaFontVictor14();
             }
-            // Truncate up front (measuring against the holder's font) and pass the
-            // final string straight to addPara: an addPara("")-then-setText label
-            // autosizes to the text and stops centring within the cell.
-            shown = fitString(holder, text, width - 8f);
+            // Design-type captions are reduced to the first whitespace-delimited
+            // word (e.g. "Hegemony" for "Hegemony Auxiliary"); a few ambiguous
+            // types keep their full name instead. Hard-cut to width, no ellipsis.
+            shown = truncateToWidth(holder, captionFor(text), width - 8f);
         }
         LabelAPI label = holder.addPara(shown == null ? "" : shown, color, 0f);
         label.setAlignment(Alignment.MID);
@@ -438,16 +436,66 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
         return label;
     }
 
-    /** Truncates {@code text} with an ellipsis until it fits {@code maxWidth}. */
-    private static String fitString(TooltipMakerAPI holder, String text, float maxWidth) {
-        if (text == null || text.isEmpty() || holder.computeStringWidth(text) <= maxWidth) {
-            return text == null ? "" : text;
+    /**
+     * Cell-caption overrides for design types whose first word alone would
+     * mislead. "Low"/"High" are bare adjectives and both Luddic types collapse to
+     * an identical "Luddic", so those keep their full name; "Ko" is too terse;
+     * and "Starlight Cabal" reads better as just "Cabal". Any design type not
+     * listed here is reduced to its first word.
+     */
+    private static final Map<String, String> DESIGN_TYPE_CAPTIONS =
+            new LinkedHashMap<String, String>();
+    static {
+        DESIGN_TYPE_CAPTIONS.put("Low Tech", "Low Tech");
+        DESIGN_TYPE_CAPTIONS.put("High Tech", "High Tech");
+        DESIGN_TYPE_CAPTIONS.put("Luddic Path", "Luddic Path");
+        DESIGN_TYPE_CAPTIONS.put("Luddic Church", "Luddic Church");
+        DESIGN_TYPE_CAPTIONS.put("Ko Combine", "Ko Combine");
+        DESIGN_TYPE_CAPTIONS.put("Starlight Cabal", "Cabal");
+    }
+
+    /**
+     * The cell-caption form of a design type: the override from
+     * {@link #DESIGN_TYPE_CAPTIONS} for special-cased types, otherwise the first
+     * whitespace-delimited word.
+     */
+    private static String captionFor(String designType) {
+        if (designType == null) {
+            return "";
+        }
+        String trimmed = designType.trim();
+        String override = DESIGN_TYPE_CAPTIONS.get(trimmed);
+        if (override != null) {
+            return override;
+        }
+        return firstWord(trimmed);
+    }
+
+    /** The first whitespace-delimited word of {@code text} ("" if none). */
+    private static String firstWord(String text) {
+        if (text == null) {
+            return "";
+        }
+        String trimmed = text.trim();
+        if (trimmed.isEmpty()) {
+            return "";
+        }
+        return trimmed.split("\\s+", 2)[0];
+    }
+
+    /**
+     * Hard-cuts trailing characters off {@code text} until it fits
+     * {@code maxWidth} — no ellipsis, just a clean cut.
+     */
+    private static String truncateToWidth(TooltipMakerAPI holder, String text, float maxWidth) {
+        if (text == null || text.isEmpty()) {
+            return "";
         }
         String s = text;
-        while (s.length() > 1 && holder.computeStringWidth(s + "...") > maxWidth) {
+        while (s.length() > 1 && holder.computeStringWidth(s) > maxWidth) {
             s = s.substring(0, s.length() - 1);
         }
-        return s + "...";
+        return s;
     }
 
     private static String describe(FleetMemberAPI ship) {
