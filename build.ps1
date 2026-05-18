@@ -69,6 +69,12 @@ if ($Package) {
 	New-Item -ItemType Directory -Force (Join-Path $stageDir "jars") | Out-Null
 	Copy-Item $outJar (Join-Path $stageDir "jars")
 
+	# Strip the dev-only debugSelector key from the shipped config - it is only
+	# useful for mod development and defaults to false when absent (see Config).
+	$cfg = Join-Path $stageDir "data\config\uncapped_recovery.json"
+	(Get-Content $cfg) | Where-Object { $_ -notmatch '"debugSelector"' } |
+		Set-Content -Path $cfg -Encoding utf8
+
 	# Optional payload, included only once it exists (changelog, Version Checker).
 	foreach ($opt in @("changelog.txt", "uncapped_recovery.version")) {
 		$p = Join-Path $root $opt

@@ -27,8 +27,8 @@ real post-battle recovery — and checking the pursuit-autoresolve case.
 - `data/config/settings.json` — the tunable `uncappedRecovery_maxRecoverablePerType`.
 - `src/uncappedrecovery/` — `UncappedFleetEncounterContext` (the cap override),
   `UncappedFleetInteractionDialogPlugin` (routes recovery to the custom selector),
-  `RecoveryShipSelectorNative` (the native-icon scrolling selector + F1/hover
-  ship tooltip), `RecoveryShipSelector` (hand-drawn fallback selector),
+  `RecoveryShipSelectorNative` (the scrolling recovery selector with native ship
+  icons + F1/hover ship tooltip),
   `DebugSelector` (on-load test harness, gated by the `debugSelector` config key),
   `Config`, `Log`, `UncappedRecoveryCampaignPlugin`, `UncappedRecoveryModPlugin`.
 - `build.ps1` — compiles `src/` and packages `jars/UncappedRecovery.jar`.
@@ -184,6 +184,11 @@ helpers and examples). The official guide is the Starsector wiki
   nothing else, to limit compatibility risk across game versions and mods.
 - If options become configurable, prefer LunaLib for the settings UI rather
   than hand-rolling one; declare it as a dependency in `mod_info.json`.
+- The mod's config keys live in `data/config/uncapped_recovery.json` and are
+  read by `Config.java`. They are documented in the **Configuration** table in
+  `README.md`. Whenever a config key is added, removed, renamed, or its
+  behaviour changes, update that README table in the same change so the
+  user-facing docs stay accurate.
 - Don't commit build artifacts. `.gitignore` already excludes `*.class`,
   `*.jar`, `*.zip`, and logs. The game install itself is never committed.
 - Target Starsector version: **0.98a-RC7** (confirmed by the project owner).

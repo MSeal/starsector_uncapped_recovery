@@ -21,10 +21,11 @@ After a battle, Starsector's `FleetEncounterContext` builds the recoverable-ship
 list but stops at a hardcoded 24 per list (the normal list and the story-point
 list are capped separately). This mod swaps in a subclass that reads the cap
 from a setting instead, and registers a campaign plugin so the post-combat
-dialog uses it. The cap is configurable in
-[data/config/settings.json](data/config/settings.json) via
-`uncappedRecovery_maxRecoverablePerType` (default: effectively unlimited). See
-[CLAUDE.md](CLAUDE.md) for the full implementation detail.
+recovery routes through a custom scrolling selector that handles any number of
+ships. The cap and selector options are configurable in
+[data/config/uncapped_recovery.json](data/config/uncapped_recovery.json) — see
+[Configuration](#configuration) below. See [CLAUDE.md](CLAUDE.md) for the full
+implementation detail.
 
 ## Installation (once released)
 
@@ -32,6 +33,22 @@ dialog uses it. The cap is configurable in
    `<Starsector install>/mods/`.
 2. Launch Starsector, click **Mods**, and enable **Uncapped Recovery**.
 3. Start or load a game.
+
+## Configuration
+
+All options live in
+[data/config/uncapped_recovery.json](data/config/uncapped_recovery.json). The
+file is read on game load; edit it and reload (or restart) to apply changes.
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `maxRecoverablePerType` | `999999` | The maximum number of ships allowed in each recoverable list. The normal list and the story-point list are limited separately, so this is a per-list cap. Vanilla's hidden limit is 24; the default here is effectively unlimited. A value of 0 or less is treated as the default. |
+| `cellDesignType` | `true` | `true` shows each hull's design-type caption (e.g. `Hegemony`, `Low Tech`) along the bottom of its cell in the selector. `false` hides it. |
+| `showOwnCaptains` | `true` | `true` shows the assigned captain on the recovery cell of one of *your own* recoverable ships. `false` hides it. Enemy ships never show a captain regardless. |
+
+Any key may be omitted — each falls back to the default above. There is also a
+development-only `debugSelector` key (default `false`); it is for mod
+development, has no use during normal play, and is stripped from release builds.
 
 ## Development requirements
 
@@ -64,11 +81,10 @@ packages `jars/UncappedRecovery.jar`:
 Edit the `$jdk` and `$starsector` paths at the top of the script if your
 install locations differ.
 
-Run [test.ps1](test.ps1) to compile and execute the unit tests (the pagination
-and selection logic in `RecoveryPaging`, plus the reflection-guard behaviour):
+Pass `-Package` to also build a forum-ready release zip under `dist/`:
 
 ```powershell
-.\test.ps1
+.\build.ps1 -Package
 ```
 
 ## Contributing
