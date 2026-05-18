@@ -85,6 +85,31 @@ colour. There is no way to colour part of a grid value.
   red/green `(delta)` in a different colour. See `twoColStatGrid` /
   `addStatRowCell`.
 
+## Out of scope: salvage-event ship recovery
+
+Salvage specials (derelicts, debris fields, distress wrecks) recover ships
+through a *separate* path from combat: the `sal_checkSpecialFound` rule fires
+`SalvageSpecialInteraction`, which builds a `ShipRecoverySpecial` whose
+`optionSelected("recover")` calls `dialog.showFleetMemberRecoveryDialog(...)` —
+the same vanilla non-scrolling 2-row grid. The mod's combat fix does not reach
+it (that fix subclasses `FleetInteractionDialogPluginImpl`; salvage never uses
+that class).
+
+Routing salvage recovery through the custom selector was investigated and
+**deliberately not done.** The only interception point is a `data/campaign/
+rules.csv` override of `sal_checkSpecialFound` plus a chain of `ShipRecoverySpecial`
+subclasses. Decision and rationale:
+
+- Salvage specials realistically offer a handful of ships — never close to the
+  24 cap, rarely even 12 — so the vanilla grid does not overflow there. The
+  overflow problem the mod exists to solve is specific to combat recovery.
+- Shipping a `rules.csv` override risks silent conflicts with any mod pack that
+  touches the same salvage rules, for what would be a purely cosmetic
+  consistency gain.
+
+If a future case ever shows >~12 ships in a salvage event, revisit; until then
+the vanilla salvage dialog is left untouched.
+
 ## Stale assumption corrected: ongoing-repair supply cost
 
 Earlier work assumed the fleet's ongoing repair/recovery supply cost was only on
