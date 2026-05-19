@@ -760,6 +760,8 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
         private final boolean owned;
         private PositionAPI pos;
         boolean hovered;
+        private SpriteAPI hullSprite;
+        private boolean hullSpriteResolved;
 
         private LabelAPI recoverLabel;
         private LabelAPI supplyLabel;
@@ -791,24 +793,66 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
 
         @Override
         public void renderBelow(float alpha) {
-            if (pos == null) {
+            if (pos == null || !owned) {
                 return;
             }
+            // A low-opacity textNeutralColor tint over the dialog background
+            // (~13% reads as roughly (9,28,32) over near-black). Drawn behind
+            // the icon, so it reads as a cell-background highlight.
             float left = pos.getX();
             float bottom = pos.getY();
-            float right = left + pos.getWidth();
-            float top = bottom + pos.getHeight();
-            if (owned) {
-                // A low-opacity textNeutralColor tint over the dialog
-                // background (~13% reads as roughly (9,28,32) over near-black).
-                fillRect(left, bottom, right, top, OWNED_BG, 0.13f * alpha);
-            } else if (hovered) {
-                fillRect(left, bottom, right, top, Color.WHITE, 0.07f * alpha);
+            fillRect(left, bottom, left + pos.getWidth(), bottom + pos.getHeight(),
+                    OWNED_BG, 0.13f * alpha);
+        }
+
+        /** The hull sprite, loaded and cached on first hover. */
+        private SpriteAPI hullSprite() {
+            if (!hullSpriteResolved) {
+                hullSpriteResolved = true;
+                try {
+                    String name = ship.getHullSpec().getSpriteName();
+                    if (name != null && !name.isEmpty()) {
+                        hullSprite = Global.getSettings().getSprite(name);
+                    }
+                } catch (Throwable t) {
+                    Log.warn("could not load hull sprite for " + describe(ship), t);
+                }
             }
+            return hullSprite;
         }
 
         @Override
         public void render(float alpha) {
+            if (pos == null || !hovered) {
+                return;
+            }
+            // Hover highlights the ship itself, not the cell: the hull sprite is
+            // re-rendered additively over the icon, so only the ship-shaped
+            // pixels brighten (transparent areas add nothing). Mirrors vanilla
+            // ship lists. Drawn here (not renderBelow) so it sits above the icon
+            // and stacks on top of the owned-ship tint.
+            SpriteAPI sprite = hullSprite();
+            if (sprite == null) {
+                return;
+            }
+            float sw = sprite.getWidth();
+            float sh = sprite.getHeight();
+            if (sw <= 0f || sh <= 0f) {
+                return;
+            }
+            // Fit the sprite into the icon box the same way addShipList does.
+            float scale = Math.min(Math.min(ICON_SIZE / sw, ICON_SIZE / sh), 1f);
+            float centerX = pos.getX() + pos.getWidth() / 2f;
+            float centerY = pos.getY() + pos.getHeight() - ICON_TOP - ICON_SIZE / 2f;
+            sprite.setSize(sw * scale, sh * scale);
+            sprite.setColor(Color.WHITE);
+            sprite.setAdditiveBlend();
+            sprite.setAlphaMult(0.35f * alpha);
+            sprite.renderAtCenter(centerX, centerY);
+            // Restore the shared sprite's state — getSprite hands back a cached
+            // instance other code also renders.
+            sprite.setNormalBlend();
+            sprite.setAlphaMult(1f);
         }
 
         @Override
@@ -850,11 +894,21 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
             for (InputEventAPI event : events) {
                 if (event.isMouseMoveEvent()) {
                     boolean over = pos.containsEvent(event);
-                    cell.hovered = over;
                     if (over) {
+                        // This cell owns the hover. Clear every other cell from
+                        // here rather than letting each cell's catcher react to
+                        // the move event itself: this catcher consumes the event
+                        // (see below), and a consumed move event is not delivered
+                        // to catchers processed later in the frame — which left a
+                        // stale highlight on cells passed when moving left-to-right.
+                        for (ShipCell other : allCells) {
+                            other.hovered = (other == cell);
+                        }
                         // Swallow hover from the icon widget below so it
                         // doesn't draw its own selection bracket.
                         event.consume();
+                    } else {
+                        cell.hovered = false;
                     }
                 } else if (event.isLMBDownEvent() && pos.containsEvent(event)) {
                     if (!selected.remove(cell.ship)) {
@@ -1475,6 +1529,18 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
         }
 
         /**
+         * Escapes {@code %} as {@code %%}. The vararg / highlight-token
+         * {@code addPara} overloads run their text through {@code String.format},
+         * so a literal {@code %} in dynamic data (a CR percentage, a stat delta)
+         * is otherwise parsed as a format specifier and throws. Highlight tokens
+         * are matched against the formatted (un-escaped) result, so those are
+         * passed through unescaped — only the format string is escaped.
+         */
+        private static String esc(String s) {
+            return s == null ? "" : s.replace("%", "%%");
+        }
+
+        /**
          * A two-column grid of stat rows. {@code null} entries render as blank
          * rows, so the surrounding values keep their positions.
          */
@@ -1511,7 +1577,7 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
             val.setTextWidthOverride(valueW);
             LabelAPI vl;
             if (s.delta != null) {
-                vl = val.addPara(s.value + " " + s.delta, 0f,
+                vl = val.addPara(esc(s.value + " " + s.delta), 0f,
                         new Color[] {s.valueColor, s.deltaColor},
                         new String[] {s.value, s.delta});
             } else {
@@ -1720,7 +1786,7 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
                 }
                 sb.append(token).append(" ").append(e.getKey());
             }
-            tt.addPara(sb.toString(), 6f, BODY_TEXT, Misc.getHighlightColor(),
+            tt.addPara(esc(sb.toString()), 6f, BODY_TEXT, Misc.getHighlightColor(),
                     tokens.toArray(new String[tokens.size()]));
         }
 
@@ -1816,7 +1882,7 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
             if (tokens.isEmpty()) {
                 tt.addPara(sb.toString(), BODY_TEXT, 6f);
             } else {
-                tt.addPara(sb.toString(), 6f, colors.toArray(new Color[colors.size()]),
+                tt.addPara(esc(sb.toString()), 6f, colors.toArray(new Color[colors.size()]),
                         tokens.toArray(new String[tokens.size()]));
             }
         }
