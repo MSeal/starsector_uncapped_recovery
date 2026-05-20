@@ -182,13 +182,19 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
         addHeaderLabels(header, elementWidth);
         panel.addComponent(header).inTL(MARGIN, MARGIN);
 
-        // Footer with the All / None buttons, bottom-right — as close to the
-        // dialog's Recover/Cancel row as the API allows (showCustomDialog only
-        // exposes Confirm + Cancel, so these can't be true bottom-row buttons).
+        // Footer with the All / None (and Mine) buttons, bottom-right — as close
+        // to the dialog's Recover/Cancel row as the API allows (showCustomDialog
+        // only exposes Confirm + Cancel, so these can't be true bottom-row
+        // buttons).
         float footerTop = height - MARGIN - FOOTER_H;
         CustomPanelAPI footer = panel.createCustomPanel(elementWidth, FOOTER_H, new FooterPlugin());
         addFooterButton(footer, "All", "ALL", elementWidth - 124f);
         addFooterButton(footer, "None", "NONE", elementWidth - 62f);
+        // "Mine" selects the player's own recoverable ships; shown only when the
+        // recoverable list actually contains any. It sits to the left of All.
+        if (!ownedShips.isEmpty()) {
+            addFooterButton(footer, "Mine", "MINE", elementWidth - 186f);
+        }
         panel.addComponent(footer).inTL(MARGIN, footerTop);
 
         float contentWidth = elementWidth - SCROLLBAR_W;
@@ -334,6 +340,20 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
 
     private void clearAllNormal() {
         selected.removeAll(normalShips);
+        refreshAllCells();
+    }
+
+    /**
+     * Adds the player's own ships to the selection. Story-point recoveries are
+     * left out — like All, a bulk action never commits a story point — so an
+     * owned ship in the story list must still be picked by hand.
+     */
+    private void selectMine() {
+        for (FleetMemberAPI ship : normalShips) {
+            if (ownedShips.contains(ship)) {
+                selected.add(ship);
+            }
+        }
         refreshAllCells();
     }
 
@@ -714,7 +734,7 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
     }
 
     // ====================================================================
-    // Footer plugin — hosts the All / None toggle.
+    // Footer plugin — hosts the All / None / Mine buttons.
     // ====================================================================
 
     private final class FooterPlugin implements CustomUIPanelPlugin {
@@ -725,6 +745,8 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
                 selectAllNormal();
             } else if ("NONE".equals(buttonId)) {
                 clearAllNormal();
+            } else if ("MINE".equals(buttonId)) {
+                selectMine();
             }
         }
 
@@ -759,9 +781,6 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
         private final boolean story;
         private final boolean owned;
         private PositionAPI pos;
-        boolean hovered;
-        private SpriteAPI hullSprite;
-        private boolean hullSpriteResolved;
 
         private LabelAPI recoverLabel;
         private LabelAPI supplyLabel;
@@ -805,54 +824,11 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
                     OWNED_BG, 0.13f * alpha);
         }
 
-        /** The hull sprite, loaded and cached on first hover. */
-        private SpriteAPI hullSprite() {
-            if (!hullSpriteResolved) {
-                hullSpriteResolved = true;
-                try {
-                    String name = ship.getHullSpec().getSpriteName();
-                    if (name != null && !name.isEmpty()) {
-                        hullSprite = Global.getSettings().getSprite(name);
-                    }
-                } catch (Throwable t) {
-                    Log.warn("could not load hull sprite for " + describe(ship), t);
-                }
-            }
-            return hullSprite;
-        }
-
         @Override
         public void render(float alpha) {
-            if (pos == null || !hovered) {
-                return;
-            }
-            // Hover highlights the ship itself, not the cell: the hull sprite is
-            // re-rendered additively over the icon, so only the ship-shaped
-            // pixels brighten (transparent areas add nothing). Mirrors vanilla
-            // ship lists. Drawn here (not renderBelow) so it sits above the icon
-            // and stacks on top of the owned-ship tint.
-            SpriteAPI sprite = hullSprite();
-            if (sprite == null) {
-                return;
-            }
-            float sw = sprite.getWidth();
-            float sh = sprite.getHeight();
-            if (sw <= 0f || sh <= 0f) {
-                return;
-            }
-            // Fit the sprite into the icon box the same way addShipList does.
-            float scale = Math.min(Math.min(ICON_SIZE / sw, ICON_SIZE / sh), 1f);
-            float centerX = pos.getX() + pos.getWidth() / 2f;
-            float centerY = pos.getY() + pos.getHeight() - ICON_TOP - ICON_SIZE / 2f;
-            sprite.setSize(sw * scale, sh * scale);
-            sprite.setColor(Color.WHITE);
-            sprite.setAdditiveBlend();
-            sprite.setAlphaMult(0.35f * alpha);
-            sprite.renderAtCenter(centerX, centerY);
-            // Restore the shared sprite's state — getSprite hands back a cached
-            // instance other code also renders.
-            sprite.setNormalBlend();
-            sprite.setAlphaMult(1f);
+            // Hover is rendered natively by the addShipList widget below — the
+            // ClickCatcher leaves mouse-move events unconsumed so the widget
+            // highlights the ship icon itself.
         }
 
         @Override
@@ -892,25 +868,10 @@ class RecoveryShipSelectorNative implements CustomDialogDelegate {
                 return;
             }
             for (InputEventAPI event : events) {
-                if (event.isMouseMoveEvent()) {
-                    boolean over = pos.containsEvent(event);
-                    if (over) {
-                        // This cell owns the hover. Clear every other cell from
-                        // here rather than letting each cell's catcher react to
-                        // the move event itself: this catcher consumes the event
-                        // (see below), and a consumed move event is not delivered
-                        // to catchers processed later in the frame — which left a
-                        // stale highlight on cells passed when moving left-to-right.
-                        for (ShipCell other : allCells) {
-                            other.hovered = (other == cell);
-                        }
-                        // Swallow hover from the icon widget below so it
-                        // doesn't draw its own selection bracket.
-                        event.consume();
-                    } else {
-                        cell.hovered = false;
-                    }
-                } else if (event.isLMBDownEvent() && pos.containsEvent(event)) {
+                // Mouse-move events are intentionally left unconsumed so the
+                // addShipList widget below still receives them and draws its
+                // own native hover highlight on the ship icon.
+                if (event.isLMBDownEvent() && pos.containsEvent(event)) {
                     if (!selected.remove(cell.ship)) {
                         selected.add(cell.ship);
                     }
