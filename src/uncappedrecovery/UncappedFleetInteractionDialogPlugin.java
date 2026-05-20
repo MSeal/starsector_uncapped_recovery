@@ -37,6 +37,17 @@ public class UncappedFleetInteractionDialogPlugin extends FleetInteractionDialog
         this.context = new UncappedFleetEncounterContext();
     }
 
+    /**
+     * Config constructor — used by {@link UncappedMarketCMD} so station and
+     * pirate-base battles route their recovery through this dialog too. The
+     * parent's field initializer runs first; the constructor body then swaps in
+     * the uncapped context.
+     */
+    public UncappedFleetInteractionDialogPlugin(FleetInteractionDialogPluginImpl.FIDConfig config) {
+        super(config);
+        this.context = new UncappedFleetEncounterContext();
+    }
+
     @Override
     public void optionSelected(String text, Object optionData) {
         if (optionData == OptionId.RECOVERY_SELECT) {

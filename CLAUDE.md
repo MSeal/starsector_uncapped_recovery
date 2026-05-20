@@ -24,9 +24,16 @@ real post-battle recovery — and checking the pursuit-autoresolve case.
 ### Repo layout
 
 - `mod_info.json` — manifest; `modPlugin` = `uncappedrecovery.UncappedRecoveryModPlugin`.
-- `data/config/settings.json` — the tunable `uncappedRecovery_maxRecoverablePerType`.
+- `data/config/uncapped_recovery.json` — the mod's own config (cap + selector
+  options); see `Config` and the README's Configuration table.
+- `data/campaign/rules.csv` — overrides of vanilla rule rows so station /
+  pirate-base battles (`UncappedMarketCMD`) and Dweller fights
+  (`UncappedDwellerCMD`) route through the recovery dialog.
 - `src/uncappedrecovery/` — `UncappedFleetEncounterContext` (the cap override),
   `UncappedFleetInteractionDialogPlugin` (routes recovery to the custom selector),
+  `UncappedMarketCMD` (`MarketCMD` subclass routing station/pirate-base battles
+  through the recovery dialog), `UncappedDwellerCMD` (`DwellerCMD` subclass doing
+  the same for Dweller fights),
   `RecoveryShipSelectorNative` (the scrolling recovery selector with native ship
   icons + F1/hover ship tooltip),
   `DebugSelector` (on-load test harness, gated by the `debugSelector` config key),

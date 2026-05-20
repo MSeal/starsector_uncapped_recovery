@@ -18,6 +18,22 @@ forum post waits until the recovery flow is confirmed working.
 
 ## Tasks
 
+### Pre-release blockers
+- [x] **`data/campaign/rules.csv`: `score:1` on every `uncappedRecovery_*`
+      row.** Beats vanilla (default 0) and defers to Nexerelin's
+      `nex_marketHostileEngageSel` (`score:2`), so Nex's `MarketCMD`
+      customizations (response-fleet handling) stay intact when Nex is
+      present. The rules.csv comment notes the dev-time bump to `score:5`
+      for overriding Nex during playtesting.
+
+### Post-v1.0 follow-ups
+- [ ] Build a separate **Uncapped Recovery + Nexerelin Compat** addon mod
+      that depends on both this mod and Nexerelin. It would ship
+      `UncappedNexMarketCMD extends Nex_MarketCMD` (compiled against Nex's
+      jar) plus a rules.csv row at `score:5` that wins over Nex when both
+      mods are installed — giving Nex players both response-fleet handling
+      and uncapped station-fight recovery. Lives outside this repo.
+
 ### mod_info.json
 - [x] Fix the stale `description` — pointed to `data/config/settings.json`;
       now points to `data/config/uncapped_recovery.json`.

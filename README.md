@@ -50,6 +50,28 @@ Any key may be omitted — each falls back to the default above. There is also a
 development-only `debugSelector` key (default `false`); it is for mod
 development, has no use during normal play, and is stripped from release builds.
 
+## Known limitations
+
+Most fight types route through the mod's uncapped recovery dialog, but a few
+specific cases stay on the vanilla 2-row dialog (and the vanilla 24-ship cap):
+
+- **Station / pirate-base fights when Nexerelin is installed.** Nexerelin's
+  `Nex_MarketCMD` takes precedence over this mod for station engages so its
+  response-fleet and other faction-war customizations are preserved. Without
+  Nexerelin, station fights use the mod's selector normally. A future
+  *Uncapped Recovery + Nexerelin Compat* addon mod will give Nex players both.
+- **Defended salvage sites** (derelicts, probes, caches, hypershunts with a
+  guarding force). The interception point copies large vanilla
+  loot-generation logic and would override many `rules.csv` rows; left out
+  as a deliberate trade-off.
+- **Special bounties and modded combat encounters** — these run through
+  their own scripted interaction dialogs outside the vanilla API, so there
+  is nothing fixed to hook.
+
+Normal fleet-vs-fleet battles, station / pirate-base fights (without
+Nexerelin), Dweller fights, Remnant and Threat encounters, and the Ziggurat
+quest fight all use the mod's selector with the cap lifted.
+
 ## Development requirements
 
 To build this mod from source you need:

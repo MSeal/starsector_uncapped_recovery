@@ -41,9 +41,12 @@ genuine vanilla ship icons (with d-mod pips), which is why it is used — but:
   non-expandable basic kind — no F1. **Forced:** the expandable ship tooltip is a
   hand-built `TooltipMakerAPI.TooltipCreator` attached with `addTooltipTo`,
   rather than reusing the widget's own tooltip.
-- **It draws its own hover bracket** and consumes hover internally. **Forced:**
-  the `ClickCatcher` also consumes mouse-move events so the widget below does not
-  draw a competing selection bracket.
+- **It draws its own hover highlight** on the icon. This is *used* — the
+  `ClickCatcher` leaves mouse-move events unconsumed so the widget renders its
+  native ship-icon hover. Drawing a custom hover instead was tried and abandoned:
+  a re-rendered hull sprite cannot be scale-matched to the widget's own icon
+  sizing (`addShipList` keeps ships at relative sizes, not fit-to-box), and a
+  cell-box fill or frame reads as highlighting the cell, not the ship.
 - **It carries the standard list indent.** Anything added into a
   `TooltipMakerAPI` (like `addCustom`) gets a ~5px x-align offset; on the icon it
   read as a left pad. **Forced:** `iconHolder.getPrev().getPosition().setXAlignOffset(0f)`
@@ -109,6 +112,40 @@ subclasses. Decision and rationale:
 
 If a future case ever shows >~12 ships in a salvage event, revisit; until then
 the vanilla salvage dialog is left untouched.
+
+## Recovery coverage: which fight types are hooked
+
+The mod's primary hook — `UncappedRecoveryCampaignPlugin.pickInteractionDialogPlugin`
+— only fires for plain fleet-vs-fleet encounters. Several special fight types
+construct `FleetInteractionDialogPluginImpl` *directly* inside a rule command,
+bypassing `pickInteractionDialogPlugin` entirely. A full scan of the API found
+every such path:
+
+- **Normal fleet encounters** — hooked via `pickInteractionDialogPlugin`.
+- **Stations / pirate bases** — `MarketCMD.engage()`; hooked via `UncappedMarketCMD`
+  + a `rules.csv` row override.
+- **Dweller fights** — `DwellerCMD.engageFleet()`; hooked via `UncappedDwellerCMD`
+  + three `rules.csv` row overrides.
+- **Remnant fleets, Threat fleets, the Ziggurat fight** — these use
+  `*FIDConfigGen` / `*FIDConfig` classes that only *customise* the config the
+  normal fleet-interaction dialog builds; they do not construct it themselves,
+  so they ride the normal hook and are **covered automatically**.
+
+**Deliberately NOT covered:**
+
+- **`SalvageDefenderInteraction`** (defended salvage sites — derelicts, probes,
+  caches, hypershunts with a guarding force). It builds the dialog in one large
+  `execute()` with ~60 lines of inline AI-core / salvage-value loot generation,
+  and is referenced by ~13 `rules.csv` rows. Hooking it would mean copying that
+  volatile loot logic and overriding all ~13 rows — too much version-fragility
+  and mod-conflict surface for the benefit. Left on vanilla recovery.
+- **Special bounties and modded combat encounters** — these use their own
+  interaction classes outside the vanilla API, so there is nothing fixed to
+  hook. Out of scope.
+
+The `UncappedMarketCMD` / `UncappedDwellerCMD` copies (and the Dweller
+`rules.csv` flavor text) are **version-fragile** — re-verify against vanilla
+`MarketCMD` / `DwellerCMD` and their rule rows on every Starsector update.
 
 ## Stale assumption corrected: ongoing-repair supply cost
 

@@ -1,0 +1,10 @@
+{
+	# Adds the mod's package to the list the rules engine searches when it
+	# resolves a script-column command name from rules.csv. Required so the
+	# overrides in data/campaign/rules.csv can name UncappedMarketCMD,
+	# UncappedDwellerCMD, etc. by their simple class name (mod settings.json
+	# arrays are appended to vanilla, not replaced).
+	"ruleCommandPackages":[
+		"uncappedrecovery",
+	],
+}
