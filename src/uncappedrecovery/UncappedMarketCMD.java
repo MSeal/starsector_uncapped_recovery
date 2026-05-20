@@ -3,15 +3,11 @@ package uncappedrecovery;
 import java.util.List;
 import java.util.Map;
 
-import com.fs.starfarer.api.Global;
 import com.fs.starfarer.api.campaign.CampaignFleetAPI;
-import com.fs.starfarer.api.campaign.CargoAPI;
 import com.fs.starfarer.api.campaign.InteractionDialogAPI;
 import com.fs.starfarer.api.campaign.InteractionDialogPlugin;
 import com.fs.starfarer.api.campaign.SectorEntityToken;
 import com.fs.starfarer.api.campaign.rules.MemoryAPI;
-import com.fs.starfarer.api.combat.BattleCreationContext;
-import com.fs.starfarer.api.impl.campaign.FleetEncounterContext;
 import com.fs.starfarer.api.impl.campaign.FleetInteractionDialogPluginImpl;
 import com.fs.starfarer.api.impl.campaign.rulecmd.salvage.MarketCMD;
 import com.fs.starfarer.api.util.Misc;
@@ -103,9 +99,13 @@ public class UncappedMarketCMD extends MarketCMD {
     }
 
     /**
-     * Mirrors {@code MarketCMD.engage()} verbatim except that the fleet dialog
-     * is {@link UncappedFleetInteractionDialogPlugin} rather than the plain
-     * {@code FleetInteractionDialogPluginImpl}. (The unused {@code memory} local
+     * Mirrors {@code MarketCMD.engage()}'s config setup and plugin construction
+     * verbatim except that the fleet dialog is
+     * {@link UncappedFleetInteractionDialogPlugin} rather than the plain
+     * {@code FleetInteractionDialogPluginImpl}. The post-battle delegate is
+     * {@link BaseStationEngageDelegate} with the default no-op
+     * {@code runExtraCleanup} — matching vanilla {@code MarketCMD}, which does
+     * no Nex-style response-fleet cleanup. (The unused {@code memory} local
      * the vanilla method declares is omitted.)
      */
     @Override
@@ -131,74 +131,17 @@ public class UncappedMarketCMD extends MarketCMD {
 
         final FleetInteractionDialogPluginImpl plugin = new UncappedFleetInteractionDialogPlugin(config);
         final InteractionDialogPlugin originalPlugin = this.dialog.getPlugin();
-        config.delegate = new StationEngageDelegate(primary, originalPlugin, engageEntity, plugin);
+        config.delegate = new BaseStationEngageDelegate(primary, originalPlugin, engageEntity,
+                plugin, this.text) {
+            @Override
+            protected void showDefenses(boolean withText) {
+                UncappedMarketCMD.this.showDefenses(withText);
+            }
+            // runExtraCleanup left at the no-op default - vanilla MarketCMD has
+            // no extra post-battle cleanup at this point.
+        };
         this.dialog.setPlugin(plugin);
         plugin.init(this.dialog);
         Log.info("station 'engage' routed through the uncapped recovery dialog");
-    }
-
-    /**
-     * Reproduction of {@code MarketCMD}'s anonymous {@code engage()} delegate
-     * ({@code MarketCMD$4}). It touches only {@code MarketCMD}'s own protected
-     * members ({@code text}, {@code showDefenses}), which a subclass inherits,
-     * so it can be recreated faithfully.
-     */
-    private class StationEngageDelegate extends FleetInteractionDialogPluginImpl.BaseFIDDelegate {
-
-        private final CampaignFleetAPI primary;
-        private final InteractionDialogPlugin originalPlugin;
-        private final SectorEntityToken engageEntity;
-        private final FleetInteractionDialogPluginImpl plugin;
-
-        StationEngageDelegate(CampaignFleetAPI primary, InteractionDialogPlugin originalPlugin,
-                              SectorEntityToken engageEntity, FleetInteractionDialogPluginImpl plugin) {
-            this.primary = primary;
-            this.originalPlugin = originalPlugin;
-            this.engageEntity = engageEntity;
-            this.plugin = plugin;
-        }
-
-        @Override
-        public void notifyLeave(InteractionDialogAPI dialog) {
-            if (primary.isStationMode()) {
-                primary.getMemoryWithoutUpdate().clear();
-                primary.clearAssignments();
-            }
-            dialog.setPlugin(originalPlugin);
-            dialog.setInteractionTarget(engageEntity);
-            boolean quickExit = engageEntity.hasTag("non_clickable");
-            if (!Global.getSector().getPlayerFleet().isValidPlayerFleet() || quickExit) {
-                dialog.getOptionPanel().clearOptions();
-                dialog.getOptionPanel().addOption("Leave", "marketLeave");
-                dialog.getOptionPanel().setShortcut("marketLeave", 1, false, false, false, true);
-                dialog.showTextPanel();
-                dialog.setPromptText("You decide to...");
-                dialog.getVisualPanel().finishFadeFast();
-                text.updateSize();
-                return;
-            }
-            if (plugin.getContext() instanceof FleetEncounterContext) {
-                FleetEncounterContext context = (FleetEncounterContext) plugin.getContext();
-                context.didPlayerWinMostRecentBattleOfEncounter();
-                if (context.isEngagedInHostilities()) {
-                    dialog.getInteractionTarget().getMemoryWithoutUpdate()
-                            .set("$tradeMode", "NONE", 0f);
-                }
-                showDefenses(context.isEngagedInHostilities());
-            } else {
-                showDefenses(false);
-            }
-            dialog.getVisualPanel().finishFadeFast();
-        }
-
-        @Override
-        public void battleContextCreated(InteractionDialogAPI dialog, BattleCreationContext bcc) {
-            bcc.objectivesAllowed = false;
-        }
-
-        @Override
-        public void postPlayerSalvageGeneration(InteractionDialogAPI dialog,
-                                                FleetEncounterContext context, CargoAPI salvage) {
-        }
     }
 }
