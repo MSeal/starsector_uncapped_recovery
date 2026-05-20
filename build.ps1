@@ -29,6 +29,17 @@ if (-not (Test-Path $coreDir)) { throw "Not found: $coreDir - check the `$starse
 # Classpath: every jar in starsector-core (the API plus its dependencies).
 $cp = (Get-ChildItem $coreDir -Filter *.jar | ForEach-Object { $_.FullName }) -join ';'
 
+# Nexerelin's jar is required at COMPILE time because UncappedNexMarketCMD
+# extends Nex_MarketCMD. At RUNTIME the reference is lazy: the class is only
+# resolved if a Nex-compat probe at game load succeeds (UncappedRecoveryModPlugin),
+# so end users without Nexerelin never load it - no NoClassDefFoundError.
+# Downloaded from GitHub releases into .cache\nex\ on first build, pinned to
+# a specific version and SHA-256 verified for reproducibility - see
+# scripts\nex-jar.ps1.
+. "$root\scripts\nex-jar.ps1"
+$nexJar = Get-NexJarPath -RepoRoot $root
+$cp += ";" + $nexJar
+
 # Fresh compile output.
 if (Test-Path $buildD) { Remove-Item -Recurse -Force $buildD }
 New-Item -ItemType Directory -Force $buildD  | Out-Null

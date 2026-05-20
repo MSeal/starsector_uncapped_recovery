@@ -32,5 +32,8 @@ replay_pid*
 # Local decompiler / tooling jars live here, untracked
 /tools/
 
+# Cached build dependencies (Nexerelin's jar, downloaded on first build).
+/.cache/
+
 # firecrawl scrape cache
 /.firecrawl/

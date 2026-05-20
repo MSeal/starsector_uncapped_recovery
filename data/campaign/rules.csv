@@ -6,18 +6,36 @@ id,trigger,conditions,script,text,options,notes
 # pattern is a NEW id with a higher condition score, picked by the rule
 # engine's highest-score selector.
 #
-# score:1 is intentional - it beats vanilla (default 0) but defers to
-# Nexerelin's nex_marketHostileEngageSel (score:2). With Nexerelin
-# installed, Nex_MarketCMD wins on station engages and station-fight
-# recovery stays vanilla; without Nexerelin, this mod's rule wins. The
-# planned Nex-compat addon mod will give both worlds when both are present.
-# Bump to score:5 temporarily during development to override Nex too.
+# IMPORTANT: a condition's default score in Starsector's rule engine is 1
+# (NOT 0 - see com.fs.starfarer.campaign.rules.super, field default).
+# A tied score sends both rules into a WeightedRandomPicker, so a "tied"
+# mod rule wins only ~50% of the time. To cleanly BEAT vanilla a rule
+# needs score >= 2; to cleanly LOSE it needs score <= 0.
 #
-# Station / pirate-base "engage" -> UncappedMarketCMD.
-uncappedRecovery_marketHostileEngageSel,DialogOptionSelected,$option == mktEngage score:1,UncappedMarketCMD engage,,,
+# Dweller rules use score:2 - no other mod competes for Dweller fights,
+# so this is a clean win over vanilla's default 1.
+#
+# Station rule uses score:2 on the option condition plus a Nex-aware
+# active-flag second condition (default score 1) - sum 3, cleanly beats
+# vanilla (1) AND Nex's nex_marketHostileEngageSel (score 2) when active.
+# UncappedMarketCMD's router then either runs the vanilla-derived engage
+# path or, if Nexerelin is installed, delegates to UncappedNexMarketCMD
+# (subclass of Nex_MarketCMD that preserves response-fleet handling).
+#
+# The active flag is set by UncappedRecoveryModPlugin.publishActiveFlag
+# at game load. It is true when Nex is absent OR the Nex-compat probe
+# succeeded; it is false when Nex is installed but the probe FAILED
+# (e.g., a Nexerelin update broke UncappedNexMarketCMD's link to its
+# superclass). In the failed-probe case our rule does NOT fire at all,
+# Nex's nex_marketHostileEngageSel wins, and station fights get pure
+# Nex behavior - we never break Nex when our compat goes stale.
+#
+# Station / pirate-base "engage" -> UncappedMarketCMD (router).
+uncappedRecovery_marketHostileEngageSel,DialogOptionSelected,"$option == mktEngage score:2
+$global.uncappedRecovery_active",UncappedMarketCMD engage,,,
 #
 # Dweller fights (small / medium / large) -> UncappedDwellerCMD.
-uncappedRecovery_abyssalLight_maxSensorsSel,DialogOptionSelected,$option == abyssalLight_maxSensors score:1,UncappedDwellerCMD largeFleet,"""Aye $playerSirOrMadam! Executing."" Sensors barks, then deftly executes a series of overrides.
+uncappedRecovery_abyssalLight_maxSensorsSel,DialogOptionSelected,$option == abyssalLight_maxSensors score:2,UncappedDwellerCMD largeFleet,"""Aye $playerSirOrMadam! Executing."" Sensors barks, then deftly executes a series of overrides.
 
 Your $shipOrFleet status is up on the central display - shield bubble an unsteady amber, incursions of N-space fissures marked in garish red. A blink of white as active sensors trigger and-
 
@@ -26,7 +44,7 @@ Your $shipOrFleet status is up on the central display - shield bubble an unstead
 * * *
 
 A hidden blackness waiting, lurking, jolts awake. Tendrils lunge eagerly, hungrily, through fissures in the dark behind the night.",,
-uncappedRecovery_abyssalLight_emConSel,DialogOptionSelected,$option == abyssalLight_emCon score:1,UncappedDwellerCMD smallFleet,"At your command, the unperceived chorus of a multitude of ship systems and machinery dies down with a deepening sigh into muted quietude.
+uncappedRecovery_abyssalLight_emConSel,DialogOptionSelected,$option == abyssalLight_emCon score:2,UncappedDwellerCMD smallFleet,"At your command, the unperceived chorus of a multitude of ship systems and machinery dies down with a deepening sigh into muted quietude.
 
 All that remains is the breath and bodies of your bridge crew, a strange assertion of your shared humanity.
 
@@ -35,7 +53,7 @@ Backup e-lighting, simple chemical things, provide an eerie glow. A series of di
 * * *
 
 A hidden blackness feels the brush of a shadow. Less than a morsel, unworthy of wakefulness. By some analog of distributed instinct a few listless tendrils explore this disturbance, this ripple in the darkness behind the night.",,
-uncappedRecovery_abyssalLight_dwellerWaitSel,DialogOptionSelected,$option == abyssalLight_wait score:1,UncappedDwellerCMD mediumFleet,"You wait.
+uncappedRecovery_abyssalLight_dwellerWaitSel,DialogOptionSelected,$option == abyssalLight_wait score:2,UncappedDwellerCMD mediumFleet,"You wait.
 
 Alarms are reset, battle restraints engaged. Activity on the bridge gradually quiets as all officers, crew, and systems reach a state of readiness, even anticipation - fight or flight.
 

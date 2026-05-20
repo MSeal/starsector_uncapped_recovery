@@ -55,11 +55,6 @@ development, has no use during normal play, and is stripped from release builds.
 Most fight types route through the mod's uncapped recovery dialog, but a few
 specific cases stay on the vanilla 2-row dialog (and the vanilla 24-ship cap):
 
-- **Station / pirate-base fights when Nexerelin is installed.** Nexerelin's
-  `Nex_MarketCMD` takes precedence over this mod for station engages so its
-  response-fleet and other faction-war customizations are preserved. Without
-  Nexerelin, station fights use the mod's selector normally. A future
-  *Uncapped Recovery + Nexerelin Compat* addon mod will give Nex players both.
 - **Defended salvage sites** (derelicts, probes, caches, hypershunts with a
   guarding force). The interception point copies large vanilla
   loot-generation logic and would override many `rules.csv` rows; left out
@@ -67,10 +62,20 @@ specific cases stay on the vanilla 2-row dialog (and the vanilla 24-ship cap):
 - **Special bounties and modded combat encounters** — these run through
   their own scripted interaction dialogs outside the vanilla API, so there
   is nothing fixed to hook.
+- **Station / pirate-base fights on a Nexerelin install where this mod's
+  Nex-compat class fails its startup probe** (e.g. a Nexerelin release
+  changed `Nex_MarketCMD` in a way that breaks the subclass). When this
+  happens the mod automatically defers to Nex's own `nex_marketHostileEngageSel`
+  so Nexerelin's behavior is preserved unbroken — at the cost of the
+  uncapped recovery on station fights until the mod is rebuilt against the
+  new Nexerelin. Logged at WARN. Without Nexerelin, and on Nexerelin
+  installs where the probe passes, station fights use the mod's selector
+  normally (and Nexerelin's response-fleet handling is preserved).
 
-Normal fleet-vs-fleet battles, station / pirate-base fights (without
-Nexerelin), Dweller fights, Remnant and Threat encounters, and the Ziggurat
-quest fight all use the mod's selector with the cap lifted.
+Normal fleet-vs-fleet battles, station / pirate-base fights (including with
+Nexerelin when the compat probe passes), Dweller fights, Remnant and Threat
+encounters, and the Ziggurat quest fight all use the mod's selector with the
+cap lifted.
 
 ## Development requirements
 
@@ -80,6 +85,7 @@ To build this mod from source you need:
 | --- | --- |
 | **Starsector** | A local install — provides `starfarer.api.jar` to compile against and is required to test. |
 | **JDK** | **JDK 17.** The game bundles a Java 17 JRE (`Starsector/jre/`), and mod code runs on that runtime — match it. The bundled JRE has no compiler, so a full JDK must be installed separately. |
+| **Nexerelin** | Auto-downloaded by `build.ps1` from GitHub releases into `.cache/nex/` (pinned + SHA-256 verified) for the Nex-compat class to compile. No local Nex install required. The mod itself does NOT require Nex at runtime. |
 | **Java decompiler** *(optional)* | [CFR](https://www.benf.org/other/cfr/), [Vineflower](https://github.com/Vineflower/vineflower), or Fernflower — for inspecting the obfuscated recovery dialog. |
 | **Archive tool** | To package the mod folder into a release `.zip`. |
 

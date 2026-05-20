@@ -147,6 +147,76 @@ The `UncappedMarketCMD` / `UncappedDwellerCMD` copies (and the Dweller
 `rules.csv` flavor text) are **version-fragile** — re-verify against vanilla
 `MarketCMD` / `DwellerCMD` and their rule rows on every Starsector update.
 
+## Nexerelin compat: lazy class loading + startup probe
+
+`Nex_MarketCMD` adds substantial customization to station engages (response-
+fleet despawn, faction-war hooks). To preserve that *and* run the mod's
+uncapped recovery, `UncappedMarketCMD` is a router that delegates to
+`UncappedNexMarketCMD extends Nex_MarketCMD` when Nex is present, and uses
+its own vanilla-derived `engage()` otherwise. Reflection is not used.
+
+**How the optional dependency works without crashing for non-Nex users.** The
+JVM resolves a class reference only when an opcode that uses the class
+actually executes (the `new`, `invokevirtual`, etc., not at class-load /
+verification time). The single line that touches `UncappedNexMarketCMD` is
+isolated in `DefaultNexCompat.invokeNexDelegate`, behind an
+`isModEnabled("nexerelin")` check. When Nex isn't installed the JVM never
+runs that opcode, so `UncappedNexMarketCMD` (and its superclass
+`Nex_MarketCMD`) is never resolved — no `NoClassDefFoundError`.
+
+**Startup probe — defer to Nex when our compat goes stale.** Even with Nex
+present, a future Nexerelin update could rename/restructure something the
+subclass depends on, breaking link at runtime.
+`UncappedRecoveryModPlugin.onGameLoad` runs a probe — instantiates
+`UncappedNexMarketCMD` once inside `try/catch (Throwable)` — and publishes
+`$global.uncappedRecovery_active`:
+
+- Nex absent → flag `true`, rule fires the vanilla-derived path.
+- Nex present + probe OK → flag `true`, rule fires the Nex-aware path.
+- Nex present + probe **fails** → flag `false`, **our rule does not fire at
+  all**. Nex's own `nex_marketHostileEngageSel` wins the picker and station
+  fights get pure Nex behavior. The mod degrades silently and never breaks
+  Nex's response-fleet logic from a stale compat copy.
+
+`DefaultNexCompat.tryDelegate` still wraps the runtime delegate call in
+try/catch as a last-line defense for the rare case where the probe succeeds
+but a deeper method call throws later — that catch falls back to the
+vanilla-derived path inside our router rather than throwing into the game.
+
+**Binary-compat summary.** Nex internal changes (engage body, loot tweaks,
+unreferenced classes) are safe. Nex API-surface changes that affect what
+`UncappedNexMarketCMD` references at compile time → the probe trips at
+startup, mod defers to Nex. No game crash in either case. The cost of the
+single compile-time dependency on Nex's jar is paid by the mod author at
+build time, not by end users at runtime.
+
+The `test/uncappedrecovery/ModTests.java` harness covers every conditional
+path in this design: the router's three branches (null / TRUE / FALSE from
+the compat strategy), `DefaultNexCompat`'s five (Nex disabled, isModEnabled
+throws, delegate returns TRUE / FALSE, delegate throws), and the probe's
+three (Nex absent, probe OK, probe failed). Run via `test.ps1`.
+
+## Rules.csv: condition default score is 1, not 0
+
+Discovered while debugging why Dweller fights weren't routing through the
+mod. Starsector's `Condition` class
+(`com.fs.starfarer.campaign.rules.super`) declares its score field as
+`private int … = 1;`. So a condition without an explicit `score:N` token
+has score **1**, not 0. Two implications for mod rules:
+
+- A mod rule with `score:1` does NOT beat vanilla (also score 1) — it
+  *ties*, and the picker uses `WeightedRandomPicker`, so a "tied" mod
+  rule wins only ~50% of the time. To cleanly beat vanilla a rule needs
+  score >= 2; to cleanly lose, score <= 0.
+- Adding a second condition is a clean way to score 2 without an
+  explicit `score:N` (two conditions × default 1 = 2). Used by the
+  station rule to gate on a Nex-presence memory flag — see the comment
+  block at the top of `data/campaign/rules.csv`.
+
+This is the kind of thing that only shows up under playtest: the symptom
+was a Dweller fight that randomly used vanilla recovery despite our rule
+being loaded and (apparently) higher-scored.
+
 ## Stale assumption corrected: ongoing-repair supply cost
 
 Earlier work assumed the fleet's ongoing repair/recovery supply cost was only on

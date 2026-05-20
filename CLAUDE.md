@@ -26,21 +26,45 @@ real post-battle recovery — and checking the pursuit-autoresolve case.
 - `mod_info.json` — manifest; `modPlugin` = `uncappedrecovery.UncappedRecoveryModPlugin`.
 - `data/config/uncapped_recovery.json` — the mod's own config (cap + selector
   options); see `Config` and the README's Configuration table.
-- `data/campaign/rules.csv` — overrides of vanilla rule rows so station /
+- `data/config/settings.json` — registers `uncappedrecovery` in
+  `ruleCommandPackages` so the rule engine finds our command classes.
+- `data/campaign/rules.csv` — higher-scored rule rows that route station /
   pirate-base battles (`UncappedMarketCMD`) and Dweller fights
-  (`UncappedDwellerCMD`) route through the recovery dialog.
+  (`UncappedDwellerCMD`) through the recovery dialog. The station rule has a
+  second condition `$global.uncappedRecovery_active` that gates on the
+  Nex-compat probe — when the probe fails the rule does not fire at all and
+  Nex's own `nex_marketHostileEngageSel` wins by default (we never break Nex).
 - `src/uncappedrecovery/` — `UncappedFleetEncounterContext` (the cap override),
   `UncappedFleetInteractionDialogPlugin` (routes recovery to the custom selector),
-  `UncappedMarketCMD` (`MarketCMD` subclass routing station/pirate-base battles
-  through the recovery dialog), `UncappedDwellerCMD` (`DwellerCMD` subclass doing
-  the same for Dweller fights),
-  `RecoveryShipSelectorNative` (the scrolling recovery selector with native ship
-  icons + F1/hover ship tooltip),
+  `UncappedMarketCMD` (router: `MarketCMD` subclass that delegates to
+  `UncappedNexMarketCMD` when Nexerelin is detected, else uses its own
+  vanilla-derived `engage()`), `UncappedNexMarketCMD` (`Nex_MarketCMD` subclass
+  preserving Nex's response-fleet handling; lazy-loaded so Nex absence does NOT
+  crash), `NexCompat` / `DefaultNexCompat` (the strategy that does the
+  lazy delegation + try/catch), `NexProbe` (interface for the startup
+  Nex-compat sanity check), `UncappedDwellerCMD` (`DwellerCMD` subclass for
+  Dweller fights), `RecoveryShipSelectorNative` (the scrolling recovery
+  selector with native ship icons + F1/hover ship tooltip),
   `DebugSelector` (on-load test harness, gated by the `debugSelector` config key),
   `Config`, `Log`, `UncappedRecoveryCampaignPlugin`, `UncappedRecoveryModPlugin`.
+- `test/uncappedrecovery/ModTests.java` — self-contained test harness (no
+  JUnit dependency) covering every conditional path in the Nex-compat router
+  and the startup probe. Runs via `test.ps1`.
 - `build.ps1` — compiles `src/` and packages `jars/UncappedRecovery.jar`.
-  `jars/` and `build/` are gitignored.
-- `notes/blockers.md` — API/sandbox restrictions that shaped the selector design.
+  **Build-time dependency:** Nexerelin's `ExerelinCore.jar` (needed because
+  `UncappedNexMarketCMD extends Nex_MarketCMD`). On first build the script
+  downloads a pinned Nex release from GitHub into `.cache/nex/` and SHA-256
+  verifies it — no local Starsector install required for the dependency. The
+  mod does NOT require Nexerelin at runtime — Java's lazy class loading keeps
+  `UncappedNexMarketCMD` out of the resolution path for end users without Nex.
+- `scripts/nex-jar.ps1` — dot-sourced by `build.ps1` and `test.ps1` to fetch
+  the cached Nex jar (downloads on first call). Bump `$nexVersion` /
+  `$nexSha256` together to target a newer Nexerelin.
+- `test.ps1` — compiles `test/` against the production classes and runs
+  `uncappedrecovery.ModTests` as a plain Java main. Exits non-zero on any
+  failed assertion.
+  `jars/`, `build/`, `dist/`, `.cache/` are gitignored.
+- `notes/blockers.md` — API/sandbox restrictions and design rationale.
 
 To test, the mod folder must be in `<Starsector install>\mods\` — copy it there
 or symlink it (ask before touching the install directory).

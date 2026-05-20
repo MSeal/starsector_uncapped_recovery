@@ -19,20 +19,28 @@ forum post waits until the recovery flow is confirmed working.
 ## Tasks
 
 ### Pre-release blockers
-- [x] **`data/campaign/rules.csv`: `score:1` on every `uncappedRecovery_*`
-      row.** Beats vanilla (default 0) and defers to Nexerelin's
-      `nex_marketHostileEngageSel` (`score:2`), so Nex's `MarketCMD`
-      customizations (response-fleet handling) stay intact when Nex is
-      present. The rules.csv comment notes the dev-time bump to `score:5`
-      for overriding Nex during playtesting.
-
-### Post-v1.0 follow-ups
-- [ ] Build a separate **Uncapped Recovery + Nexerelin Compat** addon mod
-      that depends on both this mod and Nexerelin. It would ship
-      `UncappedNexMarketCMD extends Nex_MarketCMD` (compiled against Nex's
-      jar) plus a rules.csv row at `score:5` that wins over Nex when both
-      mods are installed — giving Nex players both response-fleet handling
-      and uncapped station-fight recovery. Lives outside this repo.
+- [x] **`data/campaign/rules.csv` scoring is correct.** Condition default
+      score is *1*, not 0 (see `notes/blockers.md`), so the original
+      `score:1` plan tied with vanilla. Now: Dweller rules use `score:2`
+      (clean win, no competitor); the station rule uses `score:2` on the
+      option plus `$global.uncappedRecovery_active` as a second condition
+      (default 1) for a sum of 3 — cleanly beats vanilla (1) AND
+      Nexerelin's `nex_marketHostileEngageSel` (2) when active. The
+      `$global.uncappedRecovery_active` flag is set by
+      `UncappedRecoveryModPlugin.publishActiveFlag` based on a Nex-compat
+      probe at startup; when the probe fails (e.g. a future Nexerelin
+      update breaks `UncappedNexMarketCMD`'s link) the flag is `false`,
+      the rule does not fire, and Nexerelin's behavior is preserved
+      unbroken.
+- [x] **Nexerelin compatibility: in-mod router with graceful degradation.**
+      `UncappedMarketCMD` is a router that delegates to
+      `UncappedNexMarketCMD extends Nex_MarketCMD` when Nex is installed
+      (preserving response-fleet handling) and uses its own vanilla-derived
+      `engage()` otherwise. Java's lazy class loading keeps
+      `UncappedNexMarketCMD` out of the resolution path for non-Nex players
+      — no separate compat addon needed. Test coverage: 11 tests in
+      `test/uncappedrecovery/ModTests.java` covering every conditional path
+      (router x3, DefaultNexCompat x5, probe outcomes x3).
 
 ### mod_info.json
 - [x] Fix the stale `description` — pointed to `data/config/settings.json`;
