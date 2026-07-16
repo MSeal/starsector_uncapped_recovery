@@ -12,9 +12,8 @@ are a viable strategy.
 
 ## Status
 
-**v1.0.0 — ready to release.** Implemented, playtested, and packaged. See
-the [forum thread](https://fractalsoftworks.com/forum/index.php?board=8.0)
-(link added after posting) for downloads and discussion.
+**v1.0.0 released.** Downloads and discussion at the
+[Fractal Softworks forum thread](https://fractalsoftworks.com/forum/index.php?topic=35744).
 
 ![Recovery selector — 1 Paragon + 50 Mudskippers](docs/forum/mudskipper-capture.png)
 

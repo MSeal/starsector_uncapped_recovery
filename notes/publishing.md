@@ -5,20 +5,19 @@ the Fractal Softworks forum (Mods board). Nothing here is posted automatically �
 a forum mod release is just a regular thread with a download link; moderators
 later add the mod to the [Mod Index](https://fractalsoftworks.com/forum/index.php?topic=177.0).
 
-Status: **ready to package, ready to post.** All code work is done and
-playtested; every technical artifact the mod itself needs is in place
-(`mod_info.json`, `changelog.txt`, `uncapped_recovery.version`,
-`data/config/version/version_files.csv`, release zip via `build.ps1 -Package`).
-Only user-side actions remain: create the banner + screenshot, host the zip
-and images somewhere Fractal's forum can reach, paste the drafted BBCode from
-[forum-thread.md](forum-thread.md) into a new Mods-board thread, then loop
-back to fill the real `modThreadId` into `uncapped_recovery.version`.
+Status: **released.** v1.0.0 is live at
+https://fractalsoftworks.com/forum/index.php?topic=35744 with the zip attached
+to the [GitHub v1.0.0 release](https://github.com/MSeal/starsector_uncapped_recovery/releases/tag/v1.0.0).
+`modThreadId` in `uncapped_recovery.version` now points at the real thread id,
+so Version Checker polling works end-to-end.
 
 ## Target release
 
 - **Version:** `1.0.0` (first public release).
 - **Game version:** `0.98a-RC7` — re-confirm against the latest RC at post time.
-- **Mods board:** https://fractalsoftworks.com/forum/index.php?board=8.0
+- **Modding board (post here):** https://fractalsoftworks.com/forum/index.php?board=3.0
+- **Mod Index (curated, read-only — request inclusion after posting):**
+  https://fractalsoftworks.com/forum/index.php?topic=177.0
 - **Thread title convention:** `[0.98a] Uncapped Recovery v1.0.0`
   (the bracketed game-version tag at the front is how players filter mods).
 
@@ -72,11 +71,10 @@ https://starsector.wiki.gg/wiki/Version_Checker
 - [x] Added `data/config/version/version_files.csv` pointing at that file.
 - [x] `masterVersionFile` URL resolves automatically as soon as the file is
       pushed to the `main` branch on GitHub — no separate hosting step.
-- [ ] **After the forum thread exists:** update `modThreadId` in
-      `uncapped_recovery.version` to the numeric thread id (the digits in the
-      `?topic=<id>.0` URL), commit and push, then re-run `build.ps1 -Package`
-      and re-upload the release zip. That upload is what enables in-game update
-      notifications for players who already installed v1.0.0.
+- [x] `modThreadId` set to `35744` (from
+      https://fractalsoftworks.com/forum/index.php?topic=35744). Committed,
+      pushed, zip repackaged with the updated file, and re-uploaded to the
+      v1.0.0 GitHub release. Version Checker polling works end-to-end.
 
 ### Packaging
 - [x] Added a packaging target to `build.ps1`: run `build.ps1 -Package` to
@@ -109,40 +107,50 @@ https://starsector.wiki.gg/wiki/Version_Checker
       Mods board routinely skip it; adds visual polish but not required.
       If made, drop into [docs/forum/](../docs/forum/) alongside the
       screenshot.
-- [ ] Host the release zip (Dropbox / Google Drive / GitHub releases /
-      MediaFire — the forum does not host files).
+- [x] Release zip hosted at the
+      [v1.0.0 GitHub release](https://github.com/MSeal/starsector_uncapped_recovery/releases/tag/v1.0.0).
 - [x] Images in `docs/forum/` are hot-linkable via
       `raw.githubusercontent.com/MSeal/starsector_uncapped_recovery/main/docs/forum/<file>`
       — no imgur account needed. Fractal's forum accepts that origin in
       `[img]` tags.
 
 ### Posting
-- [ ] Create the thread in the Mods board with the title convention above.
-- [ ] After posting, fill `modThreadId` / `masterVersionFile` and re-upload the
-      `.version` file and release zip.
+- [x] Thread posted:
+      https://fractalsoftworks.com/forum/index.php?topic=35744
+- [x] `modThreadId` filled, `.version` pushed to `main` (so the
+      `masterVersionFile` URL serves the updated content), zip repackaged
+      and re-uploaded to the v1.0.0 GitHub release.
 
-## What's left — user-side only
+## Lessons learned — next-release notes
 
-Everything Claude can do from inside the repo is done. The remaining steps
-all need actions outside the codebase:
+The forum-post plumbing turned up a few gotchas worth remembering for the
+next release cycle:
 
-1. **Push `main` to GitHub** — everything in `docs/forum/`,
-   `uncapped_recovery.version`, and `data/config/version/` needs to be on
-   `main` for the raw URLs (screenshot, `masterVersionFile`) to resolve.
-2. **Create the `v1.0.0` GitHub Release** and attach
-   `dist/UncappedRecovery-1.0.0.zip` — that URL becomes `{{DOWNLOAD_URL}}`
-   in the forum post. (Alternatives: Dropbox / Google Drive / MediaFire —
-   Fractal's forum doesn't host files itself.)
-3. **Create the forum thread** in the Mods board:
-   `[0.98a] Uncapped Recovery v1.0.0`. Paste the BBCode from
-   [forum-thread.md](forum-thread.md), replacing the remaining `{{...}}`
-   placeholders (`SHOT_1_URL` is already pre-filled with the mudskipper
-   raw URL; `SHOT_2_URL` and the banner block are optional — see the
-   thread draft for how to drop them).
-4. **Loop back:** copy the numeric thread id from the URL into
-   `uncapped_recovery.version` as `modThreadId`, commit + push, then
-   `build.ps1 -Package` and re-upload the release zip. Version Checker
-   notifications for future releases work from that point forward.
+- **`.version` files must be strict JSON.** LunaLib's Version Checker
+  uses a stricter parser than Starsector's core `loadJSON` and crashes
+  the game at load with a `JSONException` if there are `//` comments.
+  Keep this file comment-free; put explanatory notes in surrounding docs.
+- **Windows `Compress-Archive` is flaky.** It silently produces a
+  partial or missing zip when it hits a file lock (AV on-access scan of
+  the freshly-copied jar was the trigger here). `build.ps1` uses
+  `System.IO.Compression.ZipFile.CreateFromDirectory` instead.
+- **Explorer drag-and-drop follows symlinks.** Moving `mods/uncapped_recovery`
+  (a symlink to the repo) via Explorer will move the *target* directory,
+  not the symlink. Use `Move-Item` from PowerShell for reparse points.
+- **Fractal's forum rejects some non-ASCII characters.** SMF's anti-spam
+  layer refused submits with `—` (em-dash) and `≤` in the body -
+  the error was a generic "Please try again" with no specific reason.
+  Preview passed; submit failed. Sticking to ASCII bypasses this
+  entirely.
+- **Forum board layout:** Board 8 is the read-only Mod Index; releases
+  are posted in board 3 (Modding). The Mod Index is
+  https://fractalsoftworks.com/forum/index.php?topic=177.0 and moderators
+  add releases to it after they exist.
+- **Post-release update flow:** bump the `modVersion` in
+  `uncapped_recovery.version`, commit, push, `build.ps1 -Package`,
+  create a new GitHub release with the fresh zip. Players' Version
+  Checker polls `masterVersionFile` on `main`, sees the newer version,
+  notifies them in-game.
 
 ## License note
 
