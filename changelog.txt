@@ -1,0 +1,39 @@
+Uncapped Recovery
+=================
+
+Version 1.0.0
+-------------
+Initial public release.
+
+Features
+- Lifts the vanilla per-list recovery cap (hidden 24) so every ship the
+  game marked as recoverable can actually be selected. Normal and story-
+  point recoverable lists are limited separately; both are governed by a
+  single configurable maximum.
+- Ship-recovery UI is replaced with a scrolling grid that handles any
+  number of ships. Uses the native ship icons, shows each hull's design
+  type, and highlights your own recoverable ships against enemy ones.
+  Assigned captains are shown on your own ships (toggleable).
+- All options live in data/config/uncapped_recovery.json; see the README
+  Configuration table.
+
+Coverage
+- Normal fleet-vs-fleet battles.
+- Station and pirate-base fights (with or without Nexerelin).
+- Dweller fights (you can still lose recoverable ships).
+- Remnant and Threat encounters, and the Ziggurat quest fight.
+
+Compatibility
+- Nexerelin-aware: preserves Nex's station-fight response-fleet handling
+  when Nexerelin is installed. Detected automatically; no separate compat
+  addon needed. If a future Nexerelin release breaks the compat class at
+  runtime the mod defers to Nex's own station-engage rule, so your Nex
+  install is never broken (at the cost of the uncapped selector for
+  station fights until this mod is rebuilt against the new Nex).
+- Targets Starsector 0.98a-RC7.
+
+Known limitations
+- Defended salvage sites (derelicts, probes, caches, hypershunts with a
+  guarding force) stay on the vanilla 2-row dialog and the vanilla cap.
+- Special bounties and modded combat encounters that use their own
+  scripted dialogs also stay on the vanilla dialog.

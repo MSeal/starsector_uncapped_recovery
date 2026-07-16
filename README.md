@@ -12,8 +12,11 @@ are a viable strategy.
 
 ## Status
 
-🛠️ **Built, pending playtest.** The mod is implemented and compiles into a jar.
-It has not yet been verified in a running game.
+**v1.0.0 — ready to release.** Implemented, playtested, and packaged. See
+the [forum thread](https://fractalsoftworks.com/forum/index.php?board=8.0)
+(link added after posting) for downloads and discussion.
+
+![Recovery selector — 1 Paragon + 50 Mudskippers](docs/forum/mudskipper-capture.png)
 
 ## Design
 

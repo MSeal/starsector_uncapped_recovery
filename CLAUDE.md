@@ -14,12 +14,15 @@ launcher at runtime; there is no `main()` we control.
 
 ## Status
 
-Implemented and compiling; **not yet runtime-tested**. The mod is complete:
-`mod_info.json`, `data/config/settings.json`, four Java classes under
-`src/uncappedrecovery/`, and `build.ps1` which compiles them into
-`jars/UncappedRecovery.jar`. The jar builds cleanly. What remains is launching
-Starsector with the mod enabled and confirming the cap is actually lifted in a
-real post-battle recovery — and checking the pursuit-autoresolve case.
+**v1.0.0 ready to release.** Fully implemented, playtested, and packaged.
+`build.ps1 -Package` produces the shipping zip at
+`dist/UncappedRecovery-1.0.0.zip`. Version Checker manifest
+(`uncapped_recovery.version` + `data/config/version/version_files.csv`) is
+in place; `changelog.txt` is bundled; forum-thread BBCode is drafted in
+[notes/forum-thread.md](notes/forum-thread.md). What remains is user-side
+only: push `main` to GitHub, create the `v1.0.0` release, and post the
+forum thread — see [notes/publishing.md](notes/publishing.md) for the
+full checklist.
 
 ### Repo layout
 

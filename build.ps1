@@ -92,6 +92,15 @@ if ($Package) {
 		if (Test-Path $p) { Copy-Item $p $stageDir }
 	}
 
-	Compress-Archive -Path $stageDir -DestinationPath $zipPath
+	# Use .NET's ZipFile instead of Compress-Archive - the cmdlet trips on file
+	# locks (e.g. AV on-access scanning of the freshly-copied jar) and can
+	# silently produce a partial or missing zip. ZipFile.CreateFromDirectory
+	# with includeBaseDirectory=$true puts uncapped_recovery\ at the zip root
+	# so it extracts straight into mods\.
+	Add-Type -AssemblyName System.IO.Compression.FileSystem
+	[System.IO.Compression.ZipFile]::CreateFromDirectory(
+		$stageDir, $zipPath,
+		[System.IO.Compression.CompressionLevel]::Optimal,
+		$true)
 	Write-Host "Packaged $zipPath"
 }
