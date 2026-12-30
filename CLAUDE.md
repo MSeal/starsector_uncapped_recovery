@@ -14,6 +14,17 @@ launcher at runtime; there is no `main()` we control.
 
 ## Status
 
+**Scope: Starsector 0.98a only. Do not port to 0.98.5a+.** 0.98.5a made the cap
+a vanilla setting (`maxRecoverableShipsNormalOrStory` in `settings.json`, read by
+`FleetEncounterContext.getRecoverableShips`) and clamped the vanilla recovery
+dialog to 14 scrolling columns. Confirmed in game on 0.98.5a-RC9: with the
+setting at 200 the vanilla roll returned 86 + 64 ships from 150. The project
+owner decided the mod is therefore obsolete there (2026-12-30). An abandoned
+0.98.5a port (setting-swap cap override, `StoryPoints`, juvenile-Dweller rule,
+`DebugVanillaRecovery` harness) is shelved in the local git stash
+`0.98.5a port + DebugVanillaRecovery harness`. The rest of this file describes
+0.98a.
+
 **v1.0.0 ready to release.** Fully implemented, playtested, and packaged.
 `build.ps1 -Package` produces the shipping zip at
 `dist/UncappedRecovery-1.0.0.zip`. Version Checker manifest

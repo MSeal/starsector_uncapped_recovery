@@ -1,6 +1,14 @@
 Uncapped Recovery
 =================
 
+Note: Starsector 0.98.5a and later
+----------------------------------
+This mod is for Starsector 0.98a only and will not be updated. From 0.98.5a
+the game reads the recovery cap from settings.json
+(maxRecoverableShipsNormalOrStory, default 24 per list), so any mod can
+raise it with one line, and the vanilla recovery dialog scrolls instead of
+running off screen. Do not install this mod on 0.98.5a or later.
+
 Version 1.0.0
 -------------
 Initial public release.

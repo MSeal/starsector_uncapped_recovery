@@ -10,6 +10,20 @@ most: losses pile up faster than that fixed slot count can replace them. This
 mod raises (or removes) the dialog's selection limit so small-ship fleet builds
 are a viable strategy.
 
+> **Starsector 0.98a only.** From **0.98.5a** on, the game itself makes the
+> recovery cap a `settings.json` value, so this mod is not needed (and is not
+> updated) for 0.98.5a or later. To lift the cap there, raise
+> `maxRecoverableShipsNormalOrStory` (vanilla default `24`, applied to each of
+> the two lists) from any mod's `data/config/settings.json`:
+>
+> ```json
+> { "maxRecoverableShipsNormalOrStory": 200 }
+> ```
+>
+> The 0.98.5a recovery dialog also stops widening at 14 columns, so a long
+> list no longer pushes it off screen. See
+> [Starsector 0.98.5a and later](#starsector-0985a-and-later) below.
+
 ## Status
 
 **v1.0.0 released.** Downloads and discussion at the
@@ -125,8 +139,26 @@ detail. New to Starsector modding? Start with the official
 
 ## Compatibility
 
-Targets **Starsector 0.98a-RC7**. Recovery internals can change between game
-releases, so other versions may need an update.
+Targets **Starsector 0.98a-RC7**. Do not install it on 0.98.5a or later: it is
+built against 0.98a, its recovery step calls a game method 0.98.5a removed, and
+its cap override is a copy of the 0.98a recovery code that would replace the
+newer rules.
+
+## Starsector 0.98.5a and later
+
+0.98.5a changed both halves of the problem this mod solved:
+
+- **The cap is a setting.** `FleetEncounterContext.getRecoverableShips` now reads
+  `maxRecoverableShipsNormalOrStory` from `settings.json` instead of a hardcoded
+  `24`. A one-line `settings.json` override lifts it; no Java is needed.
+- **The dialog no longer runs off screen.** Its grid stops at 14 columns instead
+  of widening by one column per two ships, and each list is built on the game's
+  scrolling list widget (read from the decompiled dialog, not yet seen in play).
+
+Checked on 0.98.5a-RC9 with the cap set to `200`: the vanilla roll produced 86
+standard and 64 story-point recoveries from 150 disabled ships, well past 24 on
+both lists. That test did not get far enough to judge how the vanilla dialog
+handles a list that long in play.
 
 ## License
 
